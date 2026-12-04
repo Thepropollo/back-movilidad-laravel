@@ -123,6 +123,16 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         }
     }
 
+    public function test_informe_mensual_pdf_responde_error_claro_sin_libreoffice(): void
+    {
+        $this->actingAsEmail('secretaria@uleam.edu.ec');
+        config(['services.libreoffice.binary' => '/ruta/inexistente/soffice']);
+
+        $this->getJson('/api/reportes/mensual?format=pdf')
+            ->assertStatus(503)
+            ->assertJsonStructure(['message']);
+    }
+
     public function test_mecanico_descarga_control_de_aceite_y_no_flota(): void
     {
         $this->actingAsEmail('mecanico@uleam.edu.ec');
@@ -159,15 +169,29 @@ class InstitutionalReportsAndDashboardTest extends TestCase
 
         $file = $this->get("/api/documentos/{$created['id']}/archivo");
         $file->assertOk();
-        $this->assertStringStartsWith('%PDF', $file->streamedContent());
-        $this->assertStringContainsString('PST-01-F-003', $file->streamedContent());
+        $this->assertStringStartsWith('PK', $file->streamedContent());
+        $this->assertStringContainsString('wordprocessingml.document', (string) $file->headers->get('content-type'));
+        $this->assertStringContainsString('ORDEN DE MOVILIZACIÓN INTERNA', $this->docxText($file->streamedContent()));
 
         $flujo = $this->getJson("/api/solicitudes/{$requestId}/flujo")->assertOk();
         $actions = collect($flujo->json('timeline'))->pluck('action')->all();
         $this->assertContains('DOCUMENTO_GENERADO', $actions);
     }
 
-    public function test_secretaria_y_docente_firman_orden_y_queda_en_pdf(): void
+    private function docxText(string $binary): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'docxtest');
+        file_put_contents($path, $binary);
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($path);
+
+        return html_entity_decode(strip_tags($xml));
+    }
+
+    public function test_secretaria_y_docente_firman_orden_y_queda_en_docx(): void
     {
         $this->actingAsEmail('docente@uleam.edu.ec');
         $requestId = $this->postJson('/api/solicitudes', [
@@ -213,9 +237,9 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'declaration' => true,
         ])->assertOk();
 
-        $pdf = $this->get("/api/documentos/{$documentId}/archivo");
-        $pdf->assertOk();
-        $this->assertStringContainsString('FIRMA QR', $pdf->streamedContent());
+        $docx = $this->get("/api/documentos/{$documentId}/archivo");
+        $docx->assertOk();
+        $this->assertStringContainsString('Firmado electrónicamente', $this->docxText($docx->streamedContent()));
 
         $this->getJson("/api/documentos/{$documentId}/verificar")
             ->assertOk()

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
+use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
+use Domain\Requests\Support\OfficeConverter;
 use Domain\Requests\Support\SimplePdf;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
@@ -184,6 +186,10 @@ class ReportsController extends Controller
             return response()->json(['message' => 'Acceso denegado.'], 403);
         }
 
+        if ($request->query('format') === 'pdf') {
+            return $this->mensualOficialPdf($request);
+        }
+
         $query = RouteSheet::with(['request.requester', 'request.secretariaApprover', 'vehicle', 'driver.user', 'fuelOrders']);
         $this->applyRouteDateFilters($query, $request);
 
@@ -348,6 +354,31 @@ class ReportsController extends Controller
      * @param  array<string, string>  $columns
      * @param  list<array<string, mixed>>  $rows
      */
+    /**
+     * PDF del informe mensual con el formato oficial PAM-04-F-007: la plantilla
+     * .xlsx se rellena y LibreOffice la convierte a PDF.
+     */
+    private function mensualOficialPdf(Request $request)
+    {
+        $filters = array_filter([
+            'from' => $request->query('from'),
+            'to' => $request->query('to'),
+        ]);
+        $xlsx = app(GenerateInstitutionalDocumentAction::class)->informeMensual($filters);
+
+        try {
+            $pdf = app(OfficeConverter::class)->toPdf($xlsx, 'xlsx');
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf;
+        }, 'PAM-04-F-007.pdf', [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+
     private function pdf(
         string $filename,
         string $title,
