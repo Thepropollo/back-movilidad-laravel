@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable([
     'request_id',
@@ -80,5 +81,17 @@ class RouteSheet extends Model
     public function deliveryActs(): HasMany
     {
         return $this->hasMany(DeliveryReceptionAct::class, 'route_sheet_id');
+    }
+
+    /** Mayor salto de odómetro aceptado entre dos lecturas consecutivas de un mismo viaje. */
+    public const MAX_MILEAGE_JUMP_KM = 5000;
+
+    public static function assertPlausibleMileageJump(int $previous, int $next): void
+    {
+        if ($next - $previous > self::MAX_MILEAGE_JUMP_KM) {
+            throw ValidationException::withMessages([
+                'odometer_km' => ['El kilometraje registrado supera en más de '.self::MAX_MILEAGE_JUMP_KM.' km a la lectura anterior. Verifique el odómetro.'],
+            ]);
+        }
     }
 }

@@ -557,6 +557,7 @@ class DatabaseSeeder extends Seeder
                     'initial_mileage' => 45000,
                     'final_mileage' => 45400,
                     'trip_status' => 'pendiente_feedback',
+                    'driver_response' => 'aceptado',
                 ]
             );
 

@@ -44,6 +44,8 @@ class CreateRouteSheetStopAction
                         'odometer_km' => ['El kilometraje debe ser igual o mayor al último registro del viaje.'],
                     ]);
                 }
+
+                RouteSheet::assertPlausibleMileageJump($minimumMileage, (int) $data['odometer_km']);
             }
 
             $sequence = (int) $routeSheet->stops()->max('sequence') + 1;

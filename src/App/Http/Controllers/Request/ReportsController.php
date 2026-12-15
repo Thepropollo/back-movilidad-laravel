@@ -398,7 +398,9 @@ class ReportsController extends Controller
             foreach ($rows as $row) {
                 $line = [];
                 foreach ($headers as $h) {
-                    $line[] = $row[$h] ?? '';
+                    $cell = (string) ($row[$h] ?? '');
+                    // Excel/LibreOffice run cells starting with = + - @ as formulas.
+                    $line[] = preg_match('/^[=+\-@\t\r]/', $cell) && ! is_numeric($cell) ? "'".$cell : $cell;
                 }
                 fputcsv($out, $line, ';');
             }
@@ -410,6 +412,7 @@ class ReportsController extends Controller
 
     private function applyDateFilters($query, Request $request, string $column): void
     {
+        $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date']);
         if ($request->filled('from')) {
             $query->whereDate($column, '>=', $request->query('from'));
         }
@@ -420,6 +423,7 @@ class ReportsController extends Controller
 
     private function applyRouteDateFilters($query, Request $request): void
     {
+        $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date']);
         if ($request->filled('from')) {
             $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '>=', $request->query('from')));
         }

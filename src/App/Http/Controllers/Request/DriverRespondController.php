@@ -19,6 +19,7 @@ class DriverRespondController extends Controller
             return response()->json(['message' => 'No es conductor.'], 403);
         }
 
+        $request->validate(['action' => 'sometimes|in:accept,reject']);
         $action = $request->input('action', 'accept');
         if ($action === 'reject') {
             $request->validate(['reason' => 'required|string|max:500']);

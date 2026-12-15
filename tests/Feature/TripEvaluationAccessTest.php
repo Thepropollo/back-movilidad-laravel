@@ -34,6 +34,12 @@ class TripEvaluationAccessTest extends TestCase
             'responded_at' => now(),
         ]);
 
+        // Only who can submit may be asked to: the mandatory modal must not trap the requester.
+        $this->actingAs($teacher)->getJson('/api/mis-evaluaciones-pendientes')
+            ->assertOk()->assertJsonMissing(['id' => $sheet->id]);
+        $this->actingAs($student)->getJson('/api/mis-evaluaciones-pendientes')
+            ->assertOk()->assertJsonFragment(['id' => $sheet->id]);
+
         $this->actingAs($teacher)->postJson('/api/evaluaciones', [
             'hoja_ruta_id' => $sheet->id,
             'calificacion_conductor' => 5,

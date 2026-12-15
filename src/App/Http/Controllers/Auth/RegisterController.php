@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Rules\EcuadorianNationalId;
 use Domain\Auth\Actions\RegisterUserAction;
 use Domain\Auth\DataTransferObjects\UserData;
 use Domain\Auth\Support\RoleCatalog;
@@ -27,8 +28,9 @@ class RegisterController extends Controller
             ], 403);
         }
 
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $validator = Validator::make($request->all(), [
-            'national_id' => 'required|string|max:10|unique:users,national_id',
+            'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|string|email|max:100|unique:users,email',

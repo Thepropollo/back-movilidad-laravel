@@ -78,8 +78,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/solicitudes', SolicitudStoreController::class);
         Route::post('/solicitudes/{id}/participantes', [ParticipantController::class, 'store']);
         Route::get('/estudiantes', [ParticipantController::class, 'searchStudents']);
-        Route::get('/mis-comisiones-pendientes-liquidar', TeacherRouteSheetsController::class);
     });
+    // Secretaría liquida estas comisiones desde la misma pantalla (ve todas, no solo las propias).
+    Route::get('/mis-comisiones-pendientes-liquidar', TeacherRouteSheetsController::class)
+        ->middleware('role:docente,solicitante,responsable_facultad,secretaria');
 
     // Rutas transversales de solicitudes
     Route::get('/solicitudes', SolicitudListController::class);
@@ -143,12 +145,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/mi-vehiculo', MyVehicleController::class);
         Route::get('/mis-compensaciones', [DriverCompensationMineController::class, 'index']);
         Route::patch('/compensaciones/{id}/confirmar', [DriverCompensationMineController::class, 'confirm']);
-        Route::get('/mis-ordenes-combustible', DriverFuelOrdersController::class);
         Route::post('/novedades', IssueLogStoreController::class);
     });
 
     // Viajes: el conductor ve los suyos; secretaría ve todos (para reasignación)
     Route::middleware('role:conductor,chofer,secretaria,jefe_transporte')->group(function () {
+        // Secretaría sees every voucher here and issues new ones from the same screen.
+        Route::get('/mis-ordenes-combustible', DriverFuelOrdersController::class);
         Route::get('/mis-viajes', DriverTripsController::class);
     });
 

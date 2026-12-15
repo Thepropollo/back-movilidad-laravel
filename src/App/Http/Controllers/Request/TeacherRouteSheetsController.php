@@ -20,9 +20,9 @@ class TeacherRouteSheetsController extends Controller
         // y el estado del pago no está aún verificado
         $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request', 'compensation'])
             ->where('trip_status', 'pendiente_feedback')
-            ->whereHas('request', function ($query) use ($user) {
+            ->when(! $user->hasRole('secretaria'), fn ($q) => $q->whereHas('request', function ($query) use ($user) {
                 $query->where('requester_id', $user->id);
-            })
+            }))
             ->where(function ($query) {
                 $query->whereDoesntHave('compensation')
                     ->orWhereHas('compensation', function ($q) {

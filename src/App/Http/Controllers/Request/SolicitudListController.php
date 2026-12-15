@@ -16,6 +16,12 @@ class SolicitudListController extends Controller
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
+        $request->validate([
+            'status' => 'nullable|string|max:50',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date',
+        ]);
+
         $query = MobilizationRequest::with([
             'requester',
             'rectorateApprover',

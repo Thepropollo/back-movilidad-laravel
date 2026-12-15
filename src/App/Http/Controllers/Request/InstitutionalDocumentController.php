@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
-use Domain\Requests\Models\DeliveryReceptionAct;
 use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
 use Domain\Requests\Actions\SignInstitutionalDocumentAction;
+use Domain\Requests\Models\DeliveryReceptionAct;
 use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\MobilizationRequest;
+use Domain\Requests\Support\DigitalSignatureService;
 use Domain\Requests\Support\RequestWorkflow;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
@@ -130,6 +131,9 @@ class InstitutionalDocumentController extends Controller
 
         $file = $request->file('file');
         $path = $file->store('documentos', 'local');
+        if (! $path) {
+            abort(500, 'No se pudo guardar el archivo. Intente nuevamente.');
+        }
         $originalFilename = pathinfo($file->getClientOriginalName(), PATHINFO_BASENAME);
         $originalFilename = preg_replace('/[\x00-\x1F\x7F]/u', '', $originalFilename) ?: 'documento';
         $originalFilename = mb_substr($originalFilename, 0, 180);
@@ -201,7 +205,7 @@ class InstitutionalDocumentController extends Controller
         $document = GeneratedDocument::with('signatures.user')->findOrFail($id);
         $this->assertCanDownload($request->user(), $document);
 
-        $service = app(\Domain\Requests\Support\DigitalSignatureService::class);
+        $service = app(DigitalSignatureService::class);
         $currentFileHash = $this->hashStoredFile($document->file_path);
         $fileIntegrityValid = $document->file_hash && $currentFileHash
             ? hash_equals($document->file_hash, $currentFileHash)
@@ -337,7 +341,7 @@ class InstitutionalDocumentController extends Controller
     {
         $document->loadMissing(['author', 'signatures.user']);
         $signed = $document->signatures->keyBy('slot');
-        $service = app(\Domain\Requests\Support\DigitalSignatureService::class);
+        $service = app(DigitalSignatureService::class);
         $signatureSlots = [];
         foreach (GeneratedDocument::signatureSlots($document->document_type) as $key => $meta) {
             $row = $signed->get($key);

@@ -13,6 +13,9 @@ use Illuminate\Http\Request;
 
 class ParticipantController extends Controller
 {
+    /** Once the trip has left or the request is closed, the passenger list is final. */
+    private const CLOSED_STATUSES = ['en_ruta', 'finalizada', 'rechazada', 'cancelada'];
+
     public function index(Request $request, int $id)
     {
         $user = $request->user();
@@ -54,6 +57,10 @@ class ParticipantController extends Controller
 
         if ($mobilization->requester_id !== $user->id && ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
             return response()->json(['message' => 'Solo el docente solicitante puede invitar.'], 403);
+        }
+
+        if (in_array($mobilization->status, self::CLOSED_STATUSES, true)) {
+            return response()->json(['message' => 'El viaje ya salió o fue cerrado; no admite nuevos participantes.'], 422);
         }
 
         $request->validate([
@@ -142,7 +149,11 @@ class ParticipantController extends Controller
             return response()->json(['message' => 'Ya respondió esta invitación.'], 400);
         }
 
+        $request->validate(['action' => 'sometimes|in:accept,reject']);
         $action = $request->input('action', 'accept');
+        if ($action === 'accept' && in_array($row->request?->status, self::CLOSED_STATUSES, true)) {
+            return response()->json(['message' => 'El viaje ya salió o fue cerrado; ya no se puede aceptar.'], 422);
+        }
         if ($action === 'reject') {
             $request->validate(['reason' => 'required|string|max:500']);
             $row->update([

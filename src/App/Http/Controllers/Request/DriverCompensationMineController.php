@@ -36,6 +36,11 @@ class DriverCompensationMineController extends Controller
             return response()->json(['message' => 'Acceso denegado.'], 403);
         }
 
+        $request->validate(['action' => 'sometimes|in:confirm,dispute']);
+        if ($comp->payment_status !== 'pendiente_comprobante') {
+            return response()->json(['message' => 'Este pago ya fue respondido o cerrado.'], 422);
+        }
+
         $action = $request->input('action', 'confirm');
         if ($action === 'dispute') {
             $request->validate(['observation' => 'required|string|max:500']);

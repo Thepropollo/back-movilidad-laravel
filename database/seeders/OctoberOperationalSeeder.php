@@ -124,45 +124,32 @@ class OctoberOperationalSeeder extends Seeder
             }
 
             // 3. Choferes institucionales
-            $conductores = Driver::with('user')->get();
-            $conductor1 = $conductores[0] ?? null;
-            $conductor2 = $conductores[1] ?? null;
-
-            if (! $conductor1) {
-                $userCond1 = User::firstOrCreate(
-                    ['email' => 'chofer.principal@uleam.edu.ec'],
+            // Choferes propios del escenario: reutilizar los del DatabaseSeeder dejaba a conductor1
+            // en un viaje "en ruta" y ocupado, y sin las cuentas demo chofer.principal/auxiliar.
+            // Ambos quedan ocupados: uno está en ruta y el otro ya aceptó la salida del bus.
+            $choferes = [];
+            foreach ([
+                ['chofer.principal@uleam.edu.ec', '1308889995', 'Manuel', 'Bailón (Chofer)', 'nombramiento'],
+                ['chofer.auxiliar@uleam.edu.ec', '1308889987', 'Jorge', 'Pico (Chofer)', 'contrato'],
+            ] as [$email, $cedula, $nombre, $apellido, $contrato]) {
+                $userChofer = User::firstOrCreate(
+                    ['email' => $email],
                     [
-                        'national_id' => '1308889991',
-                        'first_name' => 'Manuel',
-                        'last_name' => 'Bailón (Chofer)',
+                        'national_id' => $cedula,
+                        'first_name' => $nombre,
+                        'last_name' => $apellido,
                         'password' => Hash::make('password'),
                         'faculty_institution' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD',
                         'role_id' => $conductorRole?->id,
                     ]
                 );
-                $conductor1 = Driver::firstOrCreate(
-                    ['user_id' => $userCond1->id],
-                    ['contract_type' => 'nombramiento', 'is_available' => true]
+                $userChofer->syncRoleNames(['conductor'], 'conductor');
+                $choferes[] = Driver::firstOrCreate(
+                    ['user_id' => $userChofer->id],
+                    ['contract_type' => $contrato, 'is_available' => false]
                 );
             }
-
-            if (! $conductor2) {
-                $userCond2 = User::firstOrCreate(
-                    ['email' => 'chofer.auxiliar@uleam.edu.ec'],
-                    [
-                        'national_id' => '1308889992',
-                        'first_name' => 'Jorge',
-                        'last_name' => 'Pico (Chofer)',
-                        'password' => Hash::make('password'),
-                        'faculty_institution' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD',
-                        'role_id' => $conductorRole?->id,
-                    ]
-                );
-                $conductor2 = Driver::firstOrCreate(
-                    ['user_id' => $userCond2->id],
-                    ['contract_type' => 'contrato', 'is_available' => true]
-                );
-            }
+            [$conductor1, $conductor2] = $choferes;
 
             // Registrar asistencias de conductores de octubre 2026 (días 1 al 17)
             for ($day = 1; $day <= 17; $day++) {
@@ -194,7 +181,7 @@ class OctoberOperationalSeeder extends Seeder
 
             // 4. Flota vehicular institucional
             $vehiculoToyota = Vehicle::firstOrCreate(
-                ['plate' => 'MBA-1234'],
+                ['plate' => 'MBA-1122'],
                 [
                     'brand' => 'Toyota',
                     'model' => 'Hilux CD 4x4',
@@ -245,7 +232,7 @@ class OctoberOperationalSeeder extends Seeder
                     'fuel_type' => 'diesel',
                     'current_mileage' => 112400,
                     'next_oil_change_mileage' => 115000,
-                    'operational_status' => 'disponible',
+                    'operational_status' => 'en_viaje', // Chofer ya aceptó la salida del bus
                 ]
             );
 

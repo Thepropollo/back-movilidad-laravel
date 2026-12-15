@@ -75,8 +75,11 @@ class AlertsController extends Controller
         }
 
         $alert = Alert::find($id);
+        $visible = $alert && ($alert->user_id
+            ? (int) $alert->user_id === (int) $user->id
+            : in_array($alert->audience_role, $this->audiencesFor($user->roleNames()), true));
 
-        if (! $alert) {
+        if (! $visible) {
             return response()->json(['message' => 'Alerta no encontrada.'], 404);
         }
 

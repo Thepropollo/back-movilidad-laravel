@@ -2,13 +2,40 @@
 
 namespace Domain\Requests\Actions;
 
+use Domain\Auth\Models\User;
 use Domain\Requests\DataTransferObjects\MobilizationRequestData;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Support\RequestWorkflow;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CreateMobilizationRequestAction
 {
     public function execute(MobilizationRequestData $data): MobilizationRequest
+    {
+        return DB::transaction(function () use ($data) {
+            // Serializa los envíos del mismo docente para que un doble clic no cree dos solicitudes.
+            User::query()->whereKey($data->requester_id)->lockForUpdate()->first();
+
+            $duplicate = MobilizationRequest::query()
+                ->where('requester_id', $data->requester_id)
+                ->where('destination', $data->destination)
+                ->whereDate('departure_date', $data->departure_date)
+                ->where('departure_time', $data->departure_time)
+                ->whereDate('return_date', $data->return_date)
+                ->whereNotIn('status', ['rechazada', 'cancelada'])
+                ->exists();
+            if ($duplicate) {
+                throw ValidationException::withMessages([
+                    'destination' => ['Ya registró una solicitud con el mismo destino y horario.'],
+                ]);
+            }
+
+            return $this->create($data);
+        });
+    }
+
+    private function create(MobilizationRequestData $data): MobilizationRequest
     {
         $request = MobilizationRequest::create([
             'requester_id' => $data->requester_id,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
+use App\Rules\EcuadorianNationalId;
 use Domain\Auth\Actions\UpdateUserAction;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\SystemLog;
@@ -11,6 +12,7 @@ use Domain\Requests\Models\DeliveryReceptionAct;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -55,8 +57,9 @@ class AdminUserController extends Controller
             return response()->json(['message' => 'No autorizado.'], 403);
         }
 
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $request->validate([
-            'national_id' => 'required|string|size:10|unique:users,national_id',
+            'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|max:100|unique:users,email',
@@ -65,9 +68,8 @@ class AdminUserController extends Controller
             'role_id' => 'required|exists:roles,id',
         ], [
             'national_id.unique' => 'La cédula ingresada ya está registrada.',
-            'national_id.size' => 'La cédula debe tener exactamente 10 caracteres.',
             'email.unique' => 'El correo electrónico ya está registrado.',
-            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 12 caracteres, con letras y números.',
         ]);
 
         $user = User::create([
@@ -92,7 +94,7 @@ class AdminUserController extends Controller
         return response()->json([
             'message' => 'Usuario creado con éxito.',
             'user' => $user->load('role'),
-        ], 210);
+        ], 201);
     }
 
     public function update(Request $request, $id, UpdateUserAction $updateUser)
@@ -104,8 +106,16 @@ class AdminUserController extends Controller
 
         $user = User::findOrFail($id);
 
+        if ((int) $user->id === (int) $admin->id
+            && (! $request->boolean('is_active') || (int) $request->input('role_id') !== (int) $admin->role_id)) {
+            return response()->json(['message' => 'No puede desactivar su propia cuenta ni quitarse el rol de Secretaría.'], 422);
+        }
+
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $request->validate([
-            'national_id' => "required|string|size:10|unique:users,national_id,{$id}",
+            // Los datos sembrados usan cédulas ficticias: el dígito verificador solo se exige si la cédula cambia.
+            'national_id' => array_merge(['required', 'string', 'size:10', "unique:users,national_id,{$id}"],
+                $request->input('national_id') !== $user->national_id ? [new EcuadorianNationalId] : []),
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => "required|email|max:100|unique:users,email,{$id}",
@@ -116,6 +126,7 @@ class AdminUserController extends Controller
         ], [
             'national_id.unique' => 'La cédula ingresada ya está registrada.',
             'email.unique' => 'El correo electrónico ya está registrado.',
+            'password.min' => 'La contraseña debe tener al menos 12 caracteres, con letras y números.',
         ]);
 
         $data = [
@@ -160,6 +171,10 @@ class AdminUserController extends Controller
 
         $user = User::findOrFail($id);
 
+        if ((int) $user->id === (int) $admin->id) {
+            return response()->json(['message' => 'No puede eliminar ni desactivar su propia cuenta.'], 422);
+        }
+
         // Check if user has associated records (solicitudes, hojas de ruta, actas, etc.)
         $hasRequests = MobilizationRequest::where('requester_id', $user->id)
             ->orWhere('rectorate_approver_id', $user->id)
@@ -191,16 +206,18 @@ class AdminUserController extends Controller
             ]);
         }
 
-        // Hard delete
-        $user->delete();
+        // Hard delete: borrado y bitácora juntos, para no perder la traza si algo falla.
+        DB::transaction(function () use ($user, $admin, $id, $request) {
+            $user->delete();
 
-        SystemLog::create([
-            'user_id' => $admin->id,
-            'action' => "ELIMINÓ_USUARIO_FISICO: {$user->first_name} {$user->last_name} ({$user->email})",
-            'affected_table' => 'users',
-            'record_id' => $id,
-            'ip_address' => $request->ip(),
-        ]);
+            SystemLog::create([
+                'user_id' => $admin->id,
+                'action' => "ELIMINÓ_USUARIO_FISICO: {$user->first_name} {$user->last_name} ({$user->email})",
+                'affected_table' => 'users',
+                'record_id' => $id,
+                'ip_address' => $request->ip(),
+            ]);
+        });
 
         return response()->json([
             'message' => 'Usuario eliminado físicamente con éxito.',

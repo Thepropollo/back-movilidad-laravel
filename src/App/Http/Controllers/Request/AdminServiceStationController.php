@@ -28,7 +28,7 @@ class AdminServiceStationController extends Controller
 
         $request->validate([
             'commercial_name' => 'required|string|max:150',
-            'ruc' => 'required|string|size:13|unique:service_stations,ruc',
+            'ruc' => 'required|digits:13|unique:service_stations,ruc',
             'address' => 'required|string|max:255',
         ], [
             'ruc.required' => 'El RUC es obligatorio.',
@@ -73,7 +73,7 @@ class AdminServiceStationController extends Controller
 
         $request->validate([
             'commercial_name' => 'required|string|max:150',
-            'ruc' => "required|string|size:13|unique:service_stations,ruc,{$id}",
+            'ruc' => "required|digits:13|unique:service_stations,ruc,{$id}",
             'address' => 'required|string|max:255',
             'active_agreement' => 'required|boolean',
         ], [

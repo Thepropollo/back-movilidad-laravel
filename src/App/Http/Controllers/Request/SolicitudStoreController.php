@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Validator;
 
 class SolicitudStoreController extends Controller
 {
+    private const MAX_TRIP_DAYS = 30;
+
     public function __construct(
         protected CreateMobilizationRequestAction $createAction
     ) {}
@@ -27,7 +29,7 @@ class SolicitudStoreController extends Controller
             'destination_latitude' => 'nullable|numeric|between:-90,90',
             'destination_longitude' => 'nullable|numeric|between:-180,180',
             'travel_reason' => 'required|string|max:500',
-            'departure_date' => 'required|date|after_or_equal:today',
+            'departure_date' => 'required|date|after_or_equal:today|before_or_equal:+1 year',
             'departure_time' => 'required|date_format:H:i',
             'return_date' => 'required|date|after_or_equal:departure_date',
             'return_time' => 'required|date_format:H:i',
@@ -39,6 +41,7 @@ class SolicitudStoreController extends Controller
             'public_servants_count' => 'nullable|integer|min:0|max:80',
         ], [
             'departure_date.after_or_equal' => 'La fecha de salida no puede ser anterior a la fecha de hoy.',
+            'departure_date.before_or_equal' => 'La fecha de salida no puede ser posterior a un año desde hoy.',
             'return_date.after_or_equal' => 'La fecha de retorno debe ser igual o posterior a la fecha de salida.',
             'departure_time.required' => 'La hora de salida es requerida.',
             'departure_time.date_format' => 'La hora de salida debe tener un formato válido (HH:mm).',
@@ -47,6 +50,20 @@ class SolicitudStoreController extends Controller
             'destination.required' => 'El destino de la movilización es requerido.',
             'travel_reason.required' => 'El motivo de viaje es requerido.',
         ]);
+
+        $validator->after(function ($v) use ($request) {
+            if ($v->errors()->hasAny(['departure_date', 'return_date', 'departure_time', 'return_time'])) {
+                return;
+            }
+            $start = Carbon::parse($request->input('departure_date').' '.$request->input('departure_time'));
+            $end = Carbon::parse($request->input('return_date').' '.$request->input('return_time'));
+            if ($end->lte($start)) {
+                $v->errors()->add('return_time', 'La hora de retorno debe ser posterior a la hora de salida.');
+            }
+            if ($start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1 > self::MAX_TRIP_DAYS) {
+                $v->errors()->add('return_date', 'Una comisión no puede durar más de '.self::MAX_TRIP_DAYS.' días.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
@@ -76,7 +93,7 @@ class SolicitudStoreController extends Controller
             $formattedOvertime = number_format($overtimeEstimate, 2);
 
             $breakdown = $lodgingRate !== null || $foodRate !== null
-                ? "USD ".number_format((float) ($lodgingRate ?? 0), 2)." de alojamiento + USD ".number_format((float) ($foodRate ?? 0), 2)." de alimentación por día"
+                ? 'USD '.number_format((float) ($lodgingRate ?? 0), 2).' de alojamiento + USD '.number_format((float) ($foodRate ?? 0), 2).' de alimentación por día'
                 : "USD {$formattedDaily} por día";
             $warningMessage = "DECLARACIÓN DE FONDOS REQUERIDA:\n\nDe conformidad con la normativa de la ULEAM, el costo proyectado de viáticos para esta comisión es de USD {$formattedCost} ({$estimatedDays} día(s), {$breakdown}, más un estimado de USD {$formattedOvertime} en horas extras).\n\nAl confirmar esta solicitud, usted declara y certifica que existen los fondos respectivos en la partida presupuestaria de su facultad o unidad académica para cubrir este traslado.";
 

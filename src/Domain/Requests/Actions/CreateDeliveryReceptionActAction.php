@@ -46,6 +46,19 @@ class CreateDeliveryReceptionActAction
                 ]);
             }
 
+            // Al aceptar la asignación el vehículo queda 'en_viaje' (reservado); taller o baja bloquean la salida.
+            if ($registrationType === 'salida' && in_array($vehicle->operational_status, ['en_taller', 'inactivo'], true)) {
+                throw ValidationException::withMessages([
+                    'route_sheet_id' => ["El vehículo está en estado '{$vehicle->operational_status}'. Debe cerrarse la orden de taller antes de despachar el viaje."],
+                ]);
+            }
+
+            if ((int) $routeSheet->driver?->user_id === $mechanicOrGuardId) {
+                throw ValidationException::withMessages([
+                    'route_sheet_id' => ['El conductor asignado no puede firmar la inspección de su propio viaje.'],
+                ]);
+            }
+
             if ($registrationType === 'llegada'
                 && ($routeSheet->trip_status !== 'en_ruta' || $routeSheet->driver_response !== 'aceptado')) {
                 throw ValidationException::withMessages([
@@ -67,10 +80,17 @@ class CreateDeliveryReceptionActAction
                 ]);
             }
 
-            if ($registrationType === 'llegada' && $routeSheet->initial_mileage && $checkpointMileage < $routeSheet->initial_mileage) {
+            // Las paradas actualizan final_mileage: la llegada no puede quedar por debajo de la última lectura.
+            $lastReading = max((int) $routeSheet->initial_mileage, (int) $routeSheet->final_mileage, (int) $vehicle->current_mileage);
+            if ($registrationType === 'llegada' && $checkpointMileage < $lastReading) {
                 throw ValidationException::withMessages([
-                    'checkpoint_mileage' => ["El kilometraje de llegada ({$checkpointMileage}) no puede ser menor al kilometraje inicial registrado ({$routeSheet->initial_mileage})."],
+                    'checkpoint_mileage' => ["El kilometraje de llegada ({$checkpointMileage}) no puede ser menor a la última lectura registrada ({$lastReading})."],
                 ]);
+            }
+
+            // En la salida no se limita el salto: el kilometraje de flota puede estar desactualizado.
+            if ($registrationType === 'llegada') {
+                RouteSheet::assertPlausibleMileageJump($lastReading, $checkpointMileage);
             }
 
             // 2. Crear acta de entrega/recepción

@@ -22,6 +22,7 @@ class AprobarRectoradoController extends Controller
             return response()->json(['message' => 'La solicitud no está pendiente de Vicerrectorado.'], 400);
         }
 
+        $request->validate(['action' => 'sometimes|in:approve,reject']);
         $action = $request->input('action', 'approve');
 
         if ($action === 'reject') {

@@ -22,6 +22,7 @@ class AutorizarSecretariaController extends Controller
             return response()->json(['message' => 'La solicitud no está pendiente de Secretaría.'], 400);
         }
 
+        $request->validate(['action' => 'sometimes|in:approve,reject']);
         $action = $request->input('action', 'approve');
         $observation = $request->input('observation');
 

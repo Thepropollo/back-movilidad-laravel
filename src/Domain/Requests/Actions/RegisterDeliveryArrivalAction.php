@@ -38,11 +38,15 @@ class RegisterDeliveryArrivalAction
             }
 
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($routeSheet->vehicle_id);
-            if ($checkpointMileage < $vehicle->current_mileage) {
+            // Las paradas actualizan final_mileage: la llegada no puede quedar por debajo de la última lectura.
+            $lastReading = max((int) $vehicle->current_mileage, (int) $routeSheet->final_mileage);
+            if ($checkpointMileage < $lastReading) {
                 throw ValidationException::withMessages([
-                    'kilometraje_garita' => ['El kilometraje de llegada no puede ser menor al kilometraje actual del vehículo.'],
+                    'kilometraje_garita' => ["El kilometraje de llegada no puede ser menor a la última lectura registrada ({$lastReading})."],
                 ]);
             }
+
+            RouteSheet::assertPlausibleMileageJump($lastReading, $checkpointMileage);
 
             DeliveryReceptionAct::create([
                 'route_sheet_id' => $routeSheet->id,

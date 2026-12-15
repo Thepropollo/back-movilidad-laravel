@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
+use App\Rules\EcuadorianNationalId;
+use Carbon\Carbon;
 use Domain\Auth\Actions\CreateDriverAction;
 use Domain\Auth\Models\Driver;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class FleetManageController extends Controller
 {
@@ -18,8 +21,9 @@ class FleetManageController extends Controller
             return response()->json(['message' => 'Acceso denegado.'], 403);
         }
 
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate([
-            'national_id' => 'required|string|max:10|unique:users,national_id',
+            'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|max:100|unique:users,email',
@@ -144,6 +148,14 @@ class FleetManageController extends Controller
             'documents.*.expiration_date' => 'nullable|date',
         ]);
 
+        // Check every document before touching any, so a bad date saves nothing.
+        foreach ($data['documents'] as $type => $doc) {
+            if (! empty($doc['issue_date']) && ! empty($doc['expiration_date'])
+                && Carbon::parse($doc['expiration_date'])->lt(Carbon::parse($doc['issue_date']))) {
+                throw ValidationException::withMessages(["documents.$type.expiration_date" => 'El vencimiento no puede ser anterior a la fecha de emisión.']);
+            }
+        }
+
         foreach (['permiso_circulacion', 'revision_tecnica', 'matricula'] as $type) {
             $documentData = $data['documents'][$type] ?? [];
             $expirationDate = $documentData['expiration_date'] ?? null;
@@ -152,6 +164,7 @@ class FleetManageController extends Controller
                 VehicleLegalDocument::where('vehicle_id', $vehicle->id)
                     ->where('document_type', $type)
                     ->delete();
+
                 continue;
             }
 
