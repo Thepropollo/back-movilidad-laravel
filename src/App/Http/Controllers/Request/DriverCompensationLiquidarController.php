@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Request;
 use App\Http\Controllers\Controller;
 use Domain\Requests\Actions\CalculateDriverCompensationAction;
 use Domain\Requests\Models\DriverCompensation;
+use Domain\Requests\Models\RouteSheet;
 use Illuminate\Http\Request;
 
 class DriverCompensationLiquidarController extends Controller
@@ -16,12 +17,23 @@ class DriverCompensationLiquidarController extends Controller
     public function __invoke(Request $request, $hoja_ruta_id)
     {
         $request->validate([
-            'comprobante_pago_url' => 'required|string',
+            // Referencia de texto o URL http(s); se rechazan otros esquemas (javascript:, data:, "DISPUTA:").
+            'comprobante_pago_url' => ['required', 'string', 'max:500', 'not_regex:/^\s*(?!https?:)[a-z][a-z0-9+.\-]*:/i'],
         ], [
             'comprobante_pago_url.required' => 'El comprobante de pago es obligatorio.',
+            'comprobante_pago_url.not_regex' => 'El comprobante debe ser una referencia o un enlace http(s).',
         ]);
 
         $hojaRutaId = (int) $hoja_ruta_id;
+        $routeSheet = RouteSheet::findOrFail($hojaRutaId);
+        if ($routeSheet->trip_status !== 'pendiente_feedback') {
+            return response()->json(['message' => 'Solo se liquidan viajes con llegada registrada y aún no cerrados.'], 422);
+        }
+
+        $existing = DriverCompensation::where('route_sheet_id', $hojaRutaId)->value('payment_status');
+        if (in_array($existing, ['confirmado_conductor', 'verificado_movilidad'], true)) {
+            return response()->json(['message' => 'Esta liquidación ya fue confirmada o verificada y no puede reemplazarse.'], 422);
+        }
         $receiptUrl = $request->input('comprobante_pago_url');
 
         // 1. Calcular haberes

@@ -19,7 +19,7 @@ class RateConfigurationUpdateController extends Controller
         $request->validate([
             'rate_label' => 'sometimes|required|string|max:120',
             'rate_group' => 'sometimes|required|in:allowance,fuel,other',
-            'rate_value' => 'required|numeric|min:0.01',
+            'rate_value' => 'required|numeric|min:0.01|max:1000',
         ], [
             'rate_value.required' => 'El valor de la tarifa es obligatorio.',
             'rate_value.numeric' => 'La tarifa debe ser un número decimal válido.',

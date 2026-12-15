@@ -17,7 +17,7 @@ class IssueLogStoreController extends Controller
             'description' => 'required|string|max:1000',
             'city' => 'nullable|string|max:100',
             'issue_type' => 'nullable|string|max:50',
-            'breakdown_date' => 'nullable|date',
+            'breakdown_date' => 'nullable|date|before_or_equal:today',
         ]);
 
         $issue = $action->execute(

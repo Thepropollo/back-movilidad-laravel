@@ -16,6 +16,7 @@ class LoginController extends Controller
      */
     public function __invoke(Request $request, LoginUserAction $action): JsonResponse
     {
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $validator = Validator::make($request->all(), [
             'email' => 'required|string|email',
             'password' => 'required|string',

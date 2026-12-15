@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM composer:2 AS composer-binary
 
-FROM php:8.3-fpm-alpine AS app
+FROM php:8.4-fpm-alpine AS app
 RUN apk add --no-cache \
         freetype-dev \
         icu-dev \
@@ -22,6 +22,8 @@ RUN apk add --no-cache \
         zlib-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" bcmath gd intl mbstring opcache pcntl pdo_pgsql sodium zip
+# Los adjuntos aceptan hasta 10 MB; los valores por defecto de PHP cortan en 2 MB.
+RUN printf 'upload_max_filesize=12M\npost_max_size=13M\n' > "$PHP_INI_DIR/conf.d/uploads.ini"
 
 COPY --from=composer-binary /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
