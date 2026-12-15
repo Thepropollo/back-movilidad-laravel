@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\PermissionSeeder;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\User;
@@ -15,15 +16,26 @@ class AdminUserDeletionSafetyTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // La autorización de admin/usuarios y admin/roles se resuelve por la matriz rol × permiso.
+        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'] as $name) {
+            Role::query()->firstOrCreate(['name' => $name], ['description' => 'Test role']);
+        }
+        $this->seed(PermissionSeeder::class);
+    }
+
     public function test_driver_with_route_history_is_deactivated_instead_of_deleted(): void
     {
-        $secretariatRole = Role::where('name', 'secretaria')->firstOrFail();
+        $secretariatRole = Role::where('name', 'administrador')->firstOrFail();
         $driverRole = Role::where('name', 'conductor')->firstOrFail();
-        $secretariat = $this->makeUser('secretaria', $secretariatRole->id);
+        $secretariat = $this->makeUser('administrador', $secretariatRole->id);
         $driverUser = $this->makeUser('conductor', $driverRole->id);
-        $secretariat->syncRoleNames(['secretaria']);
+        $secretariat->syncRoleNames(['administrador']);
         $driverUser->syncRoleNames(['conductor']);
-        $this->assertTrue($secretariat->fresh()->hasRole('secretaria'));
+        $this->assertTrue($secretariat->fresh()->hasRole('administrador'));
         $this->assertTrue((bool) $secretariat->fresh()->is_active);
 
         $driver = Driver::create([

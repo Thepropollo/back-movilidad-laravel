@@ -18,8 +18,6 @@ class LoginUserAction
             ]);
         }
 
-        $user->tokens()->delete();
-
         $token = $user->createToken('auth_token')->plainTextToken;
 
         if ($user->role_id && $user->roles()->count() === 0) {

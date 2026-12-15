@@ -12,8 +12,8 @@ class ServiceStationToggleController extends Controller
     public function __invoke(Request $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $user || ! $user->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $station = ServiceStation::findOrFail($id);

@@ -16,8 +16,8 @@ class AdminDriverController extends Controller
     public function index(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $drivers = Driver::with(['user', 'licenses'])->get();
@@ -28,8 +28,8 @@ class AdminDriverController extends Controller
     public function store(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $request->validate([
@@ -84,8 +84,8 @@ class AdminDriverController extends Controller
     public function update(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $driver = Driver::findOrFail($id);
@@ -139,8 +139,8 @@ class AdminDriverController extends Controller
     public function destroy(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $driver = Driver::findOrFail($id);

@@ -12,11 +12,13 @@ use Domain\Requests\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\FirmaOrdenMovilizacion;
 use Tests\TestCase;
 
 /** Regresiones del QA: entradas raras o fuera de orden que antes se aceptaban. */
 class QaAbuseCasesTest extends TestCase
 {
+    use FirmaOrdenMovilizacion;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -137,18 +139,20 @@ class QaAbuseCasesTest extends TestCase
 
     public function test_administracion_de_usuarios(): void
     {
-        $admin = $this->as('secretaria@uleam.edu.ec');
+        $this->as('secretaria@uleam.edu.ec');
+        $this->getJson('/api/admin/usuarios')->assertForbidden(); // user management belongs to administrador only
+
+        $admin = $this->as('admin@uleam.edu.ec');
         $this->deleteJson("/api/admin/usuarios/{$admin->id}")->assertUnprocessable();
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'is_active' => true]);
 
         $base = [
             'national_id' => '1710034065',
-            'first_name' => 'QA',
-            'last_name' => 'Prueba',
+            'name' => 'QA Prueba',
             'email' => 'nuevo.qa@uleam.edu.ec',
-            'password' => 'clave12345abc',
-            'faculty_institution' => 'QA',
-            'role_id' => User::where('email', 'docente@uleam.edu.ec')->value('role_id'),
+            'password' => 'Clave-Segura-12345',
+            'roles' => ['docente'],
+            'job_title' => 'Docente',
         ];
         $this->postJson('/api/admin/usuarios', ['email' => 'DOCENTE@ULEAM.EDU.EC'] + $base)->assertUnprocessable();
         $this->postJson('/api/admin/usuarios', ['national_id' => '1234567890'] + $base)->assertUnprocessable();
@@ -197,6 +201,7 @@ class QaAbuseCasesTest extends TestCase
         $requestId = $this->createRequest('PRUEBA VIAJE');
         $this->as('secretaria@uleam.edu.ec');
         $this->patchJson("/api/solicitudes/{$requestId}/autorizar-secretaria", ['action' => 'approve'])->assertOk();
+        $this->firmarOrdenMovilizacion($requestId);
         $sheetId = $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
             'vehicle_id' => Vehicle::where('plate', 'MBA-2468')->value('id'),

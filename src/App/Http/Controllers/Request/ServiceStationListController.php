@@ -16,7 +16,7 @@ class ServiceStationListController extends Controller
         }
 
         $stations = ServiceStation::when(
-            ! $user->hasRole(['secretaria', 'jefe_transporte']),
+            ! $user->hasPermission('combustible.gestionar'),
             fn ($query) => $query->where('active_agreement', true)
         )
             ->orderBy('commercial_name')

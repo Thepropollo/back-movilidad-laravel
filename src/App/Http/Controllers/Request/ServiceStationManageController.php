@@ -12,8 +12,8 @@ class ServiceStationManageController extends Controller
 {
     public function store(Request $request)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $data = $request->validate([
@@ -40,8 +40,8 @@ class ServiceStationManageController extends Controller
 
     public function update(Request $request, int $id)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $station = ServiceStation::findOrFail($id);

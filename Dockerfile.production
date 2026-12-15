@@ -2,10 +2,15 @@
 # The host terminates HTTPS in front of it.
 FROM dunglas/frankenphp:1-php8.4
 
+# LibreOffice turns the official .docx/.xlsx templates into PDF (reports, document previews).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui fonts-dejavu-core fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN install-php-extensions bcmath gd intl opcache pcntl pdo_pgsql sodium zip \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    # Attachments accept up to 10 MB; PHP's defaults stop at 2 MB.
-    && printf 'upload_max_filesize=12M\npost_max_size=13M\n' > "$PHP_INI_DIR/conf.d/uploads.ini"
+    # Attachments accept up to 10 MB (PHP stops at 2 MB); xlsx reports need more than 128 MB of memory.
+    && printf 'upload_max_filesize=12M\npost_max_size=13M\nmemory_limit=256M\n' > "$PHP_INI_DIR/conf.d/app.ini"
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app
@@ -13,7 +18,7 @@ COPY . .
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
     && mkdir -p storage/app/private storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs bootstrap/cache \
-    && useradd app \
+    && useradd -m app \
     && setcap -r /usr/local/bin/frankenphp \
     && chown -R app:app storage bootstrap/cache /config/caddy /data/caddy
 

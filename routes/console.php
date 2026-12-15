@@ -6,6 +6,11 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Domain\Auth\Actions\CreateInitialSecretariatUserAction;
+use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Requests\Models\GeneratedDocument;
+use Domain\Requests\Models\MobilizationRequest;
+use Domain\Requests\Support\CommunicationNumber;
+use Illuminate\Support\Facades\DB;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -103,7 +108,7 @@ Artisan::command('app:create-superuser', function () {
         return Command::FAILURE;
     }
 
-    $roles = ['secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'];
+    $roles = ['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'];
     $user = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $roles) {
         $user = \Domain\Auth\Models\User::create($data + ['faculty_institution' => 'Demo', 'is_active' => true]);
         $user->syncRoleNames($roles, 'secretaria');
@@ -116,3 +121,43 @@ Artisan::command('app:create-superuser', function () {
 
     return Command::SUCCESS;
 })->purpose('Crear una cuenta de demostración con todos los roles');
+
+Artisan::command('solicitudes:asignar-comunicacion', function () {
+    $total = DB::transaction(function () {
+        $count = 0;
+        MobilizationRequest::query()
+            ->whereNull('communication_number')
+            ->orderBy('id')
+            ->each(function (MobilizationRequest $request) use (&$count) {
+                if (CommunicationNumber::assignIfBlank($request)) {
+                    $count++;
+                }
+            });
+
+        return $count;
+    });
+
+    $this->info("Números de comunicación asignados: {$total}.");
+
+    return Command::SUCCESS;
+})->purpose('Asignar COM-AAAA-NNNN a las solicitudes sin número de comunicación, en orden de id');
+
+Artisan::command('documentos:regenerar-pdf-sin-firmas {--dry-run : Solo lista los ids}', function (GenerateInstitutionalDocumentAction $generator) {
+    $documents = GeneratedDocument::query()
+        ->where('mime_type', 'application/pdf')
+        ->doesntHave('signatures')
+        ->orderBy('id')
+        ->get();
+
+    $this->info('Documentos PDF sin firmas: '.($documents->pluck('id')->implode(', ') ?: 'ninguno'));
+    if ($this->option('dry-run')) {
+        return Command::SUCCESS;
+    }
+
+    foreach ($documents as $document) {
+        $generator->rebuildAsPdf($document);
+        $this->line("Regenerado id {$document->id} ({$document->document_type}).");
+    }
+
+    return Command::SUCCESS;
+})->purpose('Regenera PDFs antiguos sin firmas con la plantilla actual; los firmados no se tocan');

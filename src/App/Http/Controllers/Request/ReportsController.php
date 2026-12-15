@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
+use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
+use Domain\Requests\Support\OfficeConverter;
 use Domain\Requests\Support\SimplePdf;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
@@ -16,17 +18,17 @@ class ReportsController extends Controller
     public function solicitudes(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector', 'responsable_facultad', 'docente', 'solicitante'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('informes.ver')) {
+            return $this->permissionDenied();
         }
 
         $query = MobilizationRequest::with(['requester', 'secretariaApprover', 'rectorateApprover', 'routeSheet.vehicle', 'routeSheet.driver.user']);
 
-        if ($user->hasRole(['docente', 'solicitante']) && ! $user->hasRole(['secretaria', 'responsable_facultad', 'vicerrector'])) {
+        if ($user->hasPermission('solicitudes.crear') && ! $user->hasPermission(['hojas_ruta.gestionar', 'solicitudes.ver_facultad', 'viajes.aprobar'])) {
             $query->where('requester_id', $user->id);
-        } elseif ($user->hasRole(['responsable_facultad']) && ! $user->hasRole(['secretaria'])) {
+        } elseif ($user->hasPermission('solicitudes.ver_facultad') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $query->whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
-        } elseif ($user->hasRole(['vicerrector', 'rector']) && ! $user->hasRole(['secretaria'])) {
+        } elseif ($user->hasPermission('viajes.aprobar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $query->where('mobilization_type', 'externa');
         }
 
@@ -89,8 +91,8 @@ class ReportsController extends Controller
     public function viajes(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('informes.viajes')) {
+            return $this->permissionDenied();
         }
 
         $query = RouteSheet::with(['request.requester', 'vehicle', 'driver.user', 'stops', 'fuelOrders']);
@@ -139,8 +141,8 @@ class ReportsController extends Controller
     public function flota(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('informes.flota')) {
+            return $this->permissionDenied();
         }
 
         $rows = Vehicle::all()->map(function (Vehicle $v) {
@@ -180,8 +182,12 @@ class ReportsController extends Controller
     public function mensual(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('informes.mensual_oficial')) {
+            return $this->permissionDenied();
+        }
+
+        if ($request->query('format') === 'pdf') {
+            return $this->mensualOficialPdf($request);
         }
 
         $query = RouteSheet::with(['request.requester', 'request.secretariaApprover', 'vehicle', 'driver.user', 'fuelOrders']);
@@ -234,8 +240,8 @@ class ReportsController extends Controller
     public function aceite(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte', 'mecanico'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('talleres.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $rows = Vehicle::query()->orderBy('plate')->get()->map(function (Vehicle $v) {
@@ -272,12 +278,12 @@ class ReportsController extends Controller
     public function novedades(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte', 'mecanico', 'conductor', 'chofer'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission(['talleres.gestionar', 'conductor.operar'])) {
+            return $this->permissionDenied();
         }
 
         $query = IssueLog::with(['vehicle', 'reportingDriver'])->orderByDesc('id');
-        if ($user->hasRole(['conductor', 'chofer']) && ! $user->hasRole(['secretaria', 'mecanico'])) {
+        if ($user->hasPermission('conductor.operar') && ! $user->hasPermission('talleres.gestionar')) {
             $query->where('reporting_driver_id', $user->id);
         }
 
@@ -326,6 +332,14 @@ class ReportsController extends Controller
         array $summary = [],
         bool $landscape = false
     ) {
+        $rows = array_map(
+            fn (array $row) => array_map(
+                fn ($value) => ($value === null || $value === '') ? GenerateInstitutionalDocumentAction::PENDING_DATA : $value,
+                $row
+            ),
+            $rows
+        );
+
         $format = $request->query('format');
         if ($format === 'csv') {
             return $this->csv($filename.'.csv', array_keys($columns), $rows);
@@ -348,6 +362,31 @@ class ReportsController extends Controller
      * @param  array<string, string>  $columns
      * @param  list<array<string, mixed>>  $rows
      */
+    /**
+     * PDF del informe mensual con el formato oficial PAM-04-F-007: la plantilla
+     * .xlsx se rellena y LibreOffice la convierte a PDF.
+     */
+    private function mensualOficialPdf(Request $request)
+    {
+        $filters = array_filter([
+            'from' => $request->query('from'),
+            'to' => $request->query('to'),
+        ]);
+        $xlsx = app(GenerateInstitutionalDocumentAction::class)->informeMensual($filters);
+
+        try {
+            $pdf = app(OfficeConverter::class)->toPdf($xlsx, 'xlsx');
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf;
+        }, 'PAM-04-F-007.pdf', [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+
     private function pdf(
         string $filename,
         string $title,

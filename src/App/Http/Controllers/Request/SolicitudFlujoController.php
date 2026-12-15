@@ -22,17 +22,17 @@ class SolicitudFlujoController extends Controller
             'passengers.user',
         ])->findOrFail($id);
 
-        $allowed = $user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector'])
+        $allowed = $user->hasPermission(['hojas_ruta.gestionar', 'viajes.aprobar'])
             || $mobilization->requester_id === $user->id
             || $mobilization->passengers()->where('user_id', $user->id)->exists()
             || optional($mobilization->routeSheet?->driver)->user_id === $user->id
             || (
-                $user->hasRole(['responsable_facultad'])
+                $user->hasPermission('solicitudes.ver_facultad')
                 && optional($mobilization->requester)->faculty_institution === $user->faculty_institution
             );
 
         if (! $allowed) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+            return $this->permissionDenied();
         }
 
         return response()->json([

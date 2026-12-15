@@ -12,8 +12,8 @@ class AdminServiceStationController extends Controller
     public function index(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         return response()->json(ServiceStation::orderBy('commercial_name')->get());
@@ -22,8 +22,8 @@ class AdminServiceStationController extends Controller
     public function store(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $request->validate([
@@ -65,8 +65,8 @@ class AdminServiceStationController extends Controller
     public function update(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $station = ServiceStation::findOrFail($id);
@@ -111,8 +111,8 @@ class AdminServiceStationController extends Controller
     public function toggleConvenio(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('combustible.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $station = ServiceStation::findOrFail($id);

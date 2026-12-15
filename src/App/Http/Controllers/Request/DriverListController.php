@@ -12,8 +12,8 @@ class DriverListController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user || ! $user->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $drivers = Driver::with(['user', 'licenses'])->get()->map(function ($driver) {

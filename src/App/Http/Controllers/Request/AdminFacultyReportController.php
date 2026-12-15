@@ -13,8 +13,8 @@ class AdminFacultyReportController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $user || ! $user->hasPermission('informes.kpis')) {
+            return $this->permissionDenied();
         }
 
         $startDate = $request->query('start_date');

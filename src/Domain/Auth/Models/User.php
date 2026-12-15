@@ -2,6 +2,7 @@
 
 namespace Domain\Auth\Models;
 
+use Domain\Auth\Support\PermissionResolver;
 use Domain\Auth\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -53,6 +54,32 @@ class User extends Authenticatable
         }
 
         return RoleCatalog::canonicalizeMany($names);
+    }
+
+    /**
+     * Permisos efectivos: unión de los permisos de todos los roles del usuario.
+     *
+     * @return list<string>
+     */
+    public function permissionKeys(): array
+    {
+        return PermissionResolver::keysForCanonicalRoles($this->roleNames());
+    }
+
+    /**
+     * @param  string|list<string>  $permissions  basta con tener uno de ellos
+     */
+    public function hasPermission(string|array $permissions): bool
+    {
+        $owned = $this->permissionKeys();
+
+        foreach ((array) $permissions as $permission) {
+            if (in_array($permission, $owned, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function hasRole(string|array $roles): bool
@@ -128,6 +155,7 @@ class User extends Authenticatable
                 'description' => $this->role->description,
             ] : null,
             'roles' => $rolesPayload,
+            'permissions' => $this->permissionKeys(),
         ];
     }
 }

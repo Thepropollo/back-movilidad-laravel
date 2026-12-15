@@ -14,7 +14,7 @@ class MechanicWorkOrdersController extends Controller
         $query = WorkshopWorkOrder::with(['vehicle', 'issueLog', 'responsibleMechanic', 'supplyProvisions'])
             ->orderByDesc('id');
 
-        if ($user->hasRole(['mecanico']) && ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if ($user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $query->where('responsible_mechanic_id', $user->id);
         }
 

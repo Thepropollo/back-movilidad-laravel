@@ -4,16 +4,21 @@ namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
 use App\Rules\EcuadorianNationalId;
+use Domain\Auth\Actions\CreateUserAccountAction;
 use Domain\Auth\Actions\UpdateUserAction;
 use Domain\Auth\Models\Driver;
+use Domain\Auth\Models\Role;
 use Domain\Auth\Models\SystemLog;
 use Domain\Auth\Models\User;
+use Domain\Auth\Support\AdminAccountRules;
+use Domain\Auth\Support\RoleCatalog;
 use Domain\Requests\Models\DeliveryReceptionAct;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AdminUserController extends Controller
@@ -21,14 +26,14 @@ class AdminUserController extends Controller
     public function index(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('usuarios.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $search = $request->query('search');
         $faculty = $request->query('faculty');
 
-        $query = User::with('role')->orderBy('last_name', 'asc');
+        $query = User::with(['role', 'roles'])->orderBy('last_name', 'asc');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -43,45 +48,59 @@ class AdminUserController extends Controller
             $query->where('faculty_institution', $faculty);
         }
 
-        if ($request->query('paginate', 'true') === 'false') {
-            return response()->json($query->get());
+        if (! $request->boolean('paginate', false)) {
+            return response()->json($query->get()->map(fn (User $user) => $this->present($user)));
         }
 
-        return response()->json($query->paginate($this->resolvePerPage($request)));
+        $users = $query->paginate($this->resolvePerPage($request));
+
+        return response()->json($users->through(fn (User $user) => $this->present($user)));
     }
 
-    public function store(Request $request)
+    public function show(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('usuarios.gestionar')) {
+            return $this->permissionDenied();
+        }
+
+        $user = User::with(['role', 'roles'])->findOrFail($id);
+
+        return response()->json($this->present($user));
+    }
+
+    public function store(Request $request, CreateUserAccountAction $createUser)
+    {
+        $admin = $request->user();
+        if (! $admin || ! $admin->hasPermission('usuarios.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
-        $request->validate([
-            'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
+        $validated = $request->validate([
+            'name' => 'required|string|max:200',
             'email' => 'required|email|max:100|unique:users,email',
             'password' => ['required', 'string', Password::min(12)->letters()->numbers()],
-            'faculty_institution' => 'required|string|max:150',
-            'role_id' => 'required|exists:roles,id',
+            'roles' => 'required|array|min:1',
+            'roles.*' => ['required', 'string', Rule::in(RoleCatalog::knownNames())],
+            'national_id' => ['sometimes', 'nullable', 'string', 'size:10', 'unique:users,national_id', new EcuadorianNationalId],
+            'faculty_institution' => 'sometimes|nullable|string|max:150',
+            'job_title' => 'required|string|max:150',
         ], [
-            'national_id.unique' => 'La cédula ingresada ya está registrada.',
             'email.unique' => 'El correo electrónico ya está registrado.',
+            'national_id.unique' => 'La cédula ingresada ya está registrada.',
+            'national_id.size' => 'La cédula debe tener exactamente 10 caracteres.',
             'password.min' => 'La contraseña debe tener al menos 12 caracteres, con letras y números.',
         ]);
 
-        $user = User::create([
-            'national_id' => $request->input('national_id'),
-            'first_name' => $request->input('first_name'),
-            'last_name' => $request->input('last_name'),
-            'email' => $request->input('email'),
-            'password' => Hash::make($request->input('password')),
-            'faculty_institution' => $request->input('faculty_institution'),
-            'role_id' => $request->input('role_id'),
-            'is_active' => true,
-        ]);
+        $roleNames = RoleCatalog::canonicalizeMany($validated['roles']);
+
+        $assignError = AdminAccountRules::cannotAssignMessage([], $roleNames);
+        if ($assignError !== null) {
+            return response()->json(['message' => $assignError], 422);
+        }
+
+        $user = $createUser->execute($validated, $roleNames);
 
         SystemLog::create([
             'user_id' => $admin->id,
@@ -93,60 +112,81 @@ class AdminUserController extends Controller
 
         return response()->json([
             'message' => 'Usuario creado con éxito.',
-            'user' => $user->load('role'),
+            'user' => $this->present($user),
         ], 201);
     }
 
     public function update(Request $request, $id, UpdateUserAction $updateUser)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('usuarios.gestionar')) {
+            return $this->permissionDenied();
         }
 
-        $user = User::findOrFail($id);
+        $user = User::with(['role', 'roles'])->findOrFail($id);
 
-        if ((int) $user->id === (int) $admin->id
-            && (! $request->boolean('is_active') || (int) $request->input('role_id') !== (int) $admin->role_id)) {
-            return response()->json(['message' => 'No puede desactivar su propia cuenta ni quitarse el rol de Secretaría.'], 422);
+        if ($request->has('email')) {
+            $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         }
-
-        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $request->validate([
-            // Los datos sembrados usan cédulas ficticias: el dígito verificador solo se exige si la cédula cambia.
-            'national_id' => array_merge(['required', 'string', 'size:10', "unique:users,national_id,{$id}"],
-                $request->input('national_id') !== $user->national_id ? [new EcuadorianNationalId] : []),
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'email' => "required|email|max:100|unique:users,email,{$id}",
-            'password' => ['nullable', 'string', Password::min(12)->letters()->numbers()],
-            'faculty_institution' => 'required|string|max:150',
-            'role_id' => 'required|exists:roles,id',
-            'is_active' => 'required|boolean',
+            'national_id' => array_merge(['sometimes', 'required', 'string', 'size:10', Rule::unique('users', 'national_id')->ignore($user->id)],
+                // Seeded data uses fictitious cédulas: the check digit is enforced only when it changes.
+                $request->has('national_id') && $request->input('national_id') !== $user->national_id ? [new EcuadorianNationalId] : []),
+            'first_name' => 'sometimes|required|string|max:100',
+            'last_name' => 'sometimes|required|string|max:100',
+            'email' => ['sometimes', 'required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
+            'password' => ['sometimes', 'nullable', 'string', Password::min(12)->letters()->numbers()],
+            'faculty_institution' => 'sometimes|required|string|max:150',
+            'job_title' => 'sometimes|required|string|max:150',
+            'role_id' => 'sometimes|required|exists:roles,id',
+            'roles' => 'sometimes|required|array|min:1',
+            'roles.*' => ['required', 'string', Rule::in(RoleCatalog::knownNames())],
+            'is_active' => 'sometimes|required|boolean',
         ], [
             'national_id.unique' => 'La cédula ingresada ya está registrada.',
             'email.unique' => 'El correo electrónico ya está registrado.',
             'password.min' => 'La contraseña debe tener al menos 12 caracteres, con letras y números.',
         ]);
 
-        $data = [
-            'national_id' => $request->input('national_id'),
-            'first_name' => $request->input('first_name'),
-            'last_name' => $request->input('last_name'),
-            'email' => $request->input('email'),
-            'faculty_institution' => $request->input('faculty_institution'),
-        ];
+        $currentNames = $user->roleNames();
+        $currentPrimary = RoleCatalog::canonicalize($user->role?->name);
 
-        if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->input('password'));
+        if ($request->has('roles')) {
+            $nextNames = RoleCatalog::canonicalizeMany($request->input('roles'));
+            $primaryName = in_array($currentPrimary, $nextNames, true) ? $currentPrimary : $nextNames[0];
+        } elseif ($request->has('role_id')) {
+            $primaryName = RoleCatalog::canonicalize(Role::query()->findOrFail((int) $request->input('role_id'))->name);
+            $nextNames = RoleCatalog::replacePrimaryRole($currentNames, $currentPrimary, $primaryName);
+        } else {
+            $nextNames = $currentNames;
+            $primaryName = $currentPrimary ?? ($nextNames[0] ?? null);
         }
 
-        $user = $updateUser->execute(
-            $user,
-            $data,
-            (int) $request->input('role_id'),
-            (bool) $request->input('is_active')
-        );
+        $isActive = $request->has('is_active') ? $request->boolean('is_active') : (bool) $user->is_active;
+
+        $assignError = AdminAccountRules::cannotAssignMessage($currentNames, $nextNames);
+        if ($assignError !== null) {
+            return response()->json(['message' => $assignError], 422);
+        }
+
+        $lockoutError = AdminAccountRules::selfLockoutViolation($admin->id, $user->id, $nextNames, $isActive);
+        if ($lockoutError !== null) {
+            return response()->json(['message' => $lockoutError], 422);
+        }
+
+        if ($primaryName === null) {
+            return response()->json(['message' => 'El usuario debe conservar al menos un rol.'], 422);
+        }
+
+        $attributes = $request->only(['national_id', 'first_name', 'last_name', 'email', 'faculty_institution', 'job_title']);
+
+        if ($request->filled('password')) {
+            $attributes['password'] = Hash::make($request->input('password'));
+        }
+
+        $primaryRoleId = (int) Role::query()->where('name', $primaryName)->value('id');
+
+        $user = $updateUser->execute($user, $attributes, $primaryRoleId, $isActive, $nextNames);
 
         SystemLog::create([
             'user_id' => $admin->id,
@@ -158,15 +198,22 @@ class AdminUserController extends Controller
 
         return response()->json([
             'message' => 'Usuario actualizado con éxito.',
-            'user' => $user->load('role'),
+            'user' => $this->present($user),
+        ]);
+    }
+
+    private function present(User $user): array
+    {
+        return array_merge($user->toArray(), [
+            'name' => trim("{$user->first_name} {$user->last_name}"),
         ]);
     }
 
     public function destroy(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('usuarios.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $user = User::findOrFail($id);

@@ -3,6 +3,7 @@
 namespace Domain\Requests\Models;
 
 use Domain\Auth\Models\User;
+use Domain\Requests\Support\DigitalSignatureService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,5 +42,25 @@ class DocumentSignature extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** Firma criptográfica válida y payload firmado coherente con esta fila. */
+    public function isValid(DigitalSignatureService $service): bool
+    {
+        if (! $this->signed_payload || ! $this->crypto_signature) {
+            return false;
+        }
+
+        if (! $service->verify($this->signed_payload, $this->crypto_signature)) {
+            return false;
+        }
+
+        $claims = json_decode($this->signed_payload, true);
+
+        return is_array($claims)
+            && ($claims['document_id'] ?? null) === $this->document_id
+            && ($claims['slot'] ?? null) === $this->slot
+            && ($claims['user_id'] ?? null) === $this->user_id
+            && hash_equals((string) $this->document_hash, (string) ($claims['document_hash'] ?? ''));
     }
 }

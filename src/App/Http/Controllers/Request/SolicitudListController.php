@@ -31,11 +31,11 @@ class SolicitudListController extends Controller
             'passengers',
         ]);
 
-        if ($user->hasRole(['vicerrector', 'rector'])) {
+        if ($user->hasPermission('viajes.aprobar')) {
             $query->whereIn('status', ['pendiente_rectorado', 'aprobado_rectorado', 'rechazada', 'aprobada']);
-        } elseif ($user->hasRole(['secretaria', 'jefe_transporte'])) {
+        } elseif ($user->hasPermission('hojas_ruta.gestionar')) {
             // ve todo el flujo operativo
-        } elseif ($user->hasRole(['responsable_facultad'])) {
+        } elseif ($user->hasPermission('solicitudes.ver_facultad')) {
             $query->whereHas('requester', function ($q) use ($user) {
                 $q->where('faculty_institution', $user->faculty_institution);
             });
@@ -55,15 +55,16 @@ class SolicitudListController extends Controller
             $query->whereDate('departure_date', '<=', $request->query('to'));
         }
 
-        $requests = $query->orderBy('created_at', 'desc')->get();
+        $requests = $query->orderBy('created_at', 'desc')
+            ->paginate($this->resolvePerPage($request));
 
         return response()->json(
-            $requests->map(function (MobilizationRequest $row) {
+            $requests->through(function (MobilizationRequest $row) {
                 $payload = $row->toArray();
                 $payload['phases'] = RequestWorkflow::phases($row);
 
                 return $payload;
-            })->values()
+            })
         );
     }
 }

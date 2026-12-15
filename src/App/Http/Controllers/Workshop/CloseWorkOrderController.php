@@ -20,7 +20,7 @@ class CloseWorkOrderController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        if ($user->hasRole('mecanico') && ! $user->hasRole(['secretaria', 'jefe_transporte'])
+        if ($user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')
             && ! WorkshopWorkOrder::query()
                 ->whereKey($id)
                 ->where('responsible_mechanic_id', $user->id)

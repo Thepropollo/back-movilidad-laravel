@@ -12,8 +12,8 @@ class AprobarRectoradoController extends Controller
     public function __invoke(Request $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole(['vicerrector', 'rector'])) {
-            return response()->json(['message' => 'Acceso denegado: se requiere Vicerrector.'], 403);
+        if (! $user || ! $user->hasPermission('viajes.aprobar')) {
+            return $this->permissionDenied();
         }
 
         $mobilizationRequest = MobilizationRequest::findOrFail($id);

@@ -68,7 +68,7 @@ class ReportDemoSeeder extends Seeder
                 $estimatedDays = ($number % 4) + 1;
                 $departureDate = $isPendingSecretaria || $isPendingVicerrectorado
                     ? Carbon::today()->addDays(($number % 28) + 1)
-                    : Carbon::today()->subDays((($number * 17) % 330) + 1);
+                    : Carbon::today()->subDays((($number * 17) % 59) + 1);
                 $status = $isPendingSecretaria
                     ? 'pendiente_secretaria'
                     : ($isPendingVicerrectorado ? 'pendiente_rectorado' : 'aprobada');
@@ -153,7 +153,7 @@ class ReportDemoSeeder extends Seeder
                         'vehicle_id' => $vehicle->id,
                         'route_sheet_id' => null,
                         'reporting_driver_id' => $driver->user_id,
-                        'breakdown_date' => Carbon::today()->subDays(($number * 11) % 300)->toDateString(),
+                        'breakdown_date' => Carbon::today()->subDays(($number * 11) % 59)->toDateString(),
                         'status' => ['pendiente', 'en_revision', 'solventado'][($number - 1) % 3],
                     ]
                 );
