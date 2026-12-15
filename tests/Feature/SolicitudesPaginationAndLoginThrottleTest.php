@@ -84,6 +84,17 @@ class SolicitudesPaginationAndLoginThrottleTest extends TestCase
             ->assertOk();
     }
 
+    public function test_disabled_account_is_told_only_with_the_right_password(): void
+    {
+        $user = $this->makeUser('docente', email: 'disabled@example.invalid');
+        $user->update(['is_active' => false]);
+
+        $this->postJson('/api/login', ['email' => 'disabled@example.invalid', 'password' => 'wrong-password-1'])
+            ->assertStatus(401)->assertJsonPath('message', 'Las credenciales proporcionadas son incorrectas.');
+        $this->postJson('/api/login', ['email' => 'disabled@example.invalid', 'password' => 'Strong-Test-Password-123'])
+            ->assertStatus(401)->assertJsonPath('message', 'Su cuenta está desactivada. Contacte al administrador.');
+    }
+
     private function makeUser(string $roleName, string $password = 'Strong-Test-Password-123', ?string $email = null): User
     {
         $role = Role::query()->where('name', $roleName)->firstOrFail();

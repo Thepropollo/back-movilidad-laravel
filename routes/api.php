@@ -253,8 +253,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     });
 
     Route::middleware('permission:flota.gestionar')->group(function () {
-        Route::apiResource('admin/vehiculos', AdminVehicleController::class);
-        Route::apiResource('admin/choferes', AdminDriverController::class);
+        Route::apiResource('admin/vehiculos', AdminVehicleController::class)->except('show');
+        Route::apiResource('admin/choferes', AdminDriverController::class)->except('show');
     });
 
     // Administración de usuarios y roles (exclusivo del administrador)

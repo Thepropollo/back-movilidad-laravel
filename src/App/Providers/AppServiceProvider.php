@@ -27,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
         // IDs no numéricos en la URL dan 404 en vez de un TypeError (500) en los controladores tipados.
         Route::pattern('id', '[0-9]+');
         Route::pattern('hoja_ruta_id', '[0-9]+');
+        // Resource routes: a non-numeric id must 404, not reach Postgres as a bigint.
+        Route::pattern('usuario', '[0-9]+');
+        Route::pattern('vehiculo', '[0-9]+');
+        Route::pattern('chofere', '[0-9]+');
         // Por email+IP para que un campus detrás de una misma IP no se bloquee;
         // el límite por IP solo frena ataques de muchos correos.
         RateLimiter::for('login', function (Request $request) {
