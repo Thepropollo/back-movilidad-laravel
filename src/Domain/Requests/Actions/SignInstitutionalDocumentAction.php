@@ -38,8 +38,8 @@ class SignInstitutionalDocumentAction
         }
 
         $hash = $document->file_hash;
-        if (! $hash && $document->file_path && Storage::disk('local')->exists($document->file_path)) {
-            $hash = hash('sha256', Storage::disk('local')->get($document->file_path));
+        if (! $hash && $document->file_path && Storage::disk()->exists($document->file_path)) {
+            $hash = hash('sha256', Storage::disk()->get($document->file_path));
             $document->update(['file_hash' => $hash]);
         }
 

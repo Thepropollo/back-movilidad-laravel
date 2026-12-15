@@ -13,3 +13,4 @@ storage/framework/views/**
 storage/logs/**
 tests
 phpunit.xml
+**/node_modules

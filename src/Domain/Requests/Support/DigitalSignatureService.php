@@ -20,7 +20,7 @@ final class DigitalSignatureService
         $this->ensureKeys();
 
         if ($this->usesSodium()) {
-            $secret = base64_decode((string) Storage::disk('local')->get(self::SECRET_PATH), true) ?: '';
+            $secret = base64_decode((string) Storage::disk()->get(self::SECRET_PATH), true) ?: '';
             $binary = sodium_crypto_sign_detached($payload, $secret);
         } else {
             $binary = hash_hmac('sha256', $payload, $this->hmacKey(), true);
@@ -43,7 +43,7 @@ final class DigitalSignatureService
         $this->ensureKeys();
 
         if ($this->usesSodium()) {
-            $public = base64_decode((string) Storage::disk('local')->get(self::PUBLIC_PATH), true) ?: '';
+            $public = base64_decode((string) Storage::disk()->get(self::PUBLIC_PATH), true) ?: '';
 
             return sodium_crypto_sign_verify_detached($binary, $payload, $public);
         }
@@ -56,8 +56,8 @@ final class DigitalSignatureService
     public function fingerprint(): string
     {
         $this->ensureKeys();
-        $material = Storage::disk('local')->exists(self::PUBLIC_PATH)
-            ? (string) Storage::disk('local')->get(self::PUBLIC_PATH)
+        $material = Storage::disk()->exists(self::PUBLIC_PATH)
+            ? (string) Storage::disk()->get(self::PUBLIC_PATH)
             : $this->hmacKey();
 
         return substr(hash('sha256', $material), 0, 16);
@@ -75,20 +75,20 @@ final class DigitalSignatureService
 
     private function ensureKeys(): void
     {
-        if (Storage::disk('local')->exists(self::SECRET_PATH)) {
+        if (Storage::disk()->exists(self::SECRET_PATH)) {
             return;
         }
 
         if ($this->usesSodium()) {
             $pair = sodium_crypto_sign_keypair();
-            Storage::disk('local')->put(self::SECRET_PATH, base64_encode(sodium_crypto_sign_secretkey($pair)));
-            Storage::disk('local')->put(self::PUBLIC_PATH, base64_encode(sodium_crypto_sign_publickey($pair)));
+            Storage::disk()->put(self::SECRET_PATH, base64_encode(sodium_crypto_sign_secretkey($pair)));
+            Storage::disk()->put(self::PUBLIC_PATH, base64_encode(sodium_crypto_sign_publickey($pair)));
 
             return;
         }
 
-        Storage::disk('local')->put(self::SECRET_PATH, 'hmac');
-        Storage::disk('local')->put(self::PUBLIC_PATH, hash('sha256', $this->hmacKey()));
+        Storage::disk()->put(self::SECRET_PATH, 'hmac');
+        Storage::disk()->put(self::PUBLIC_PATH, hash('sha256', $this->hmacKey()));
     }
 
     private function usesSodium(): bool

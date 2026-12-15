@@ -1,0 +1,59 @@
+# Render Blueprint: the API on Render's free plan. Secrets (sync: false) are typed in Render's
+# dashboard when the Blueprint is created, never stored here.
+services:
+  - type: web
+    name: movilidaduleam-api
+    runtime: docker
+    plan: free
+    region: virginia # next to Neon US East; Ecuador users are closest to the US East coast
+    dockerfilePath: ./Dockerfile.production
+    dockerContext: .
+    healthCheckPath: /up
+    envVars:
+      - key: APP_KEY # php artisan key:generate --show (needs the "base64:" prefix)
+        sync: false
+      - key: DB_URL # Neon connection string, direct (not pooled)
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS # the site's address, e.g. https://movilidaduleam.<subdomain>.workers.dev
+        sync: false
+      - key: AWS_ACCESS_KEY_ID # Backblaze B2 application key ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY # Backblaze B2 application key
+        sync: false
+      - key: AWS_ENDPOINT # https://s3.<region>.backblazeb2.com
+        sync: false
+      - key: AWS_DEFAULT_REGION # the <region> part of the endpoint, e.g. us-east-005
+        sync: false
+      - key: AWS_BUCKET
+        value: movilidaduleam-documentos
+      - key: AWS_USE_PATH_STYLE_ENDPOINT
+        value: "true"
+      - key: FILESYSTEM_DISK
+        value: s3
+      - key: APP_NAME
+        value: Movilidad ULEAM
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_TIMEZONE
+        value: America/Guayaquil
+      - key: ALLOW_PUBLIC_REGISTER
+        value: "false"
+      # Render's proxy is the only client; trusting it gives Laravel the visitor's IP (login throttling).
+      - key: TRUSTED_PROXIES
+        value: "*"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_SSLMODE
+        value: require
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
