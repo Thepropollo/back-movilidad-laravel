@@ -16,8 +16,8 @@ class AgendaController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        if (! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user->hasPermission('agenda.ver')) {
+            return $this->permissionDenied();
         }
 
         $from = $this->parseDate($request->query('from'), now()->startOfWeek());

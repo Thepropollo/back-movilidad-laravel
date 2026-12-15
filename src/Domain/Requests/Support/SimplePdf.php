@@ -220,6 +220,19 @@ final class SimplePdf
     }
 
     /**
+     * QR con texto al lado, en flujo normal (avanza el cursor vertical).
+     *
+     * @param  list<list<bool>>  $matrix
+     */
+    public function qr(array $matrix, string $caption, float $size = 70): void
+    {
+        $this->ensureSpace($size + 12);
+        $this->drawQr($this->margin, $this->y - $size, $matrix, $size);
+        $this->ops[] = $this->textOp($this->margin + $size + 10, $this->y - 14, 8, false, $this->clip($caption, $this->innerWidth() - $size - 16, 8));
+        $this->y -= $size + 10;
+    }
+
+    /**
      * @param  list<list<bool>>  $matrix
      */
     private function drawQr(float $x, float $yBottom, array $matrix, float $size): void

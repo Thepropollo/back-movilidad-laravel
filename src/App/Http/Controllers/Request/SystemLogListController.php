@@ -11,8 +11,8 @@ class SystemLogListController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $user || ! $user->hasPermission('auditoria.ver')) {
+            return $this->permissionDenied();
         }
 
         $search = $request->query('search');

@@ -14,8 +14,8 @@ class FleetManageController extends Controller
 {
     public function storeDriver(Request $request, CreateDriverAction $createDriver)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $data = $request->validate([
@@ -37,8 +37,8 @@ class FleetManageController extends Controller
 
     public function updateDriver(Request $request, int $id)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $driver = Driver::with(['user', 'licenses'])->findOrFail($id);
@@ -78,8 +78,8 @@ class FleetManageController extends Controller
 
     public function storeVehicle(Request $request)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $data = $request->validate([
@@ -92,7 +92,8 @@ class FleetManageController extends Controller
             'current_mileage' => 'required|integer|min:0',
             'next_oil_change_mileage' => 'required|integer|min:0',
             'operational_status' => 'nullable|in:disponible,en_viaje,en_taller,inactivo',
-            'registration_number' => 'nullable|string|max:40',
+            'registration_number' => 'required|string|max:40',
+            'seats' => 'required|integer|min:1|max:99',
         ]);
 
         $vehicle = Vehicle::create([
@@ -106,8 +107,8 @@ class FleetManageController extends Controller
 
     public function updateVehicle(Request $request, int $id)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $vehicle = Vehicle::findOrFail($id);
@@ -120,7 +121,8 @@ class FleetManageController extends Controller
             'current_mileage' => 'sometimes|integer|min:0',
             'next_oil_change_mileage' => 'sometimes|integer|min:0',
             'operational_status' => 'sometimes|in:disponible,en_viaje,en_taller,inactivo',
-            'registration_number' => 'sometimes|nullable|string|max:40',
+            'registration_number' => 'sometimes|required|string|max:40',
+            'seats' => 'sometimes|required|integer|min:1|max:99',
         ]);
 
         $vehicle->update($data);
@@ -130,8 +132,8 @@ class FleetManageController extends Controller
 
     public function updateVehicleDocuments(Request $request, int $id)
     {
-        if (! $request->user()->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $request->user()->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $vehicle = Vehicle::findOrFail($id);
@@ -152,6 +154,7 @@ class FleetManageController extends Controller
                 VehicleLegalDocument::where('vehicle_id', $vehicle->id)
                     ->where('document_type', $type)
                     ->delete();
+
                 continue;
             }
 

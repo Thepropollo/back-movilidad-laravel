@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\SystemLog;
+use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\RouteSheet;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Support\ScheduleInterval;
@@ -38,6 +39,22 @@ class CreateRouteSheetAction
                 ]);
             }
 
+            $orden = GeneratedDocument::query()
+                ->where('document_type', 'orden_movilizacion')
+                ->where('request_id', $requestId)
+                ->latest('id')
+                ->first();
+            $slots = GeneratedDocument::signatureSlots('orden_movilizacion');
+            $signedSlots = $orden ? $orden->signatures()->pluck('slot')->unique()->all() : [];
+            $missing = array_values(array_diff(array_keys($slots), $signedSlots));
+
+            if (! $orden || $missing !== []) {
+                $labels = $orden ? array_map(fn (string $slot) => $slots[$slot]['label'], $missing) : array_column($slots, 'label');
+                throw ValidationException::withMessages([
+                    'request_id' => ['Debe firmarse la orden de movilización antes de asignar. Faltan: '.implode(', ', $labels)],
+                ]);
+            }
+
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
 
             if ($vehicle->current_mileage >= $vehicle->next_oil_change_mileage) {
@@ -45,6 +62,8 @@ class CreateRouteSheetAction
                     'vehicle_id' => ['Unidad bloqueada: requiere cambio de aceite preventivo.'],
                 ]);
             }
+
+            $vehicle->ensureCanCarry((int) $request->occupant_count);
 
             if ($vehicle->operational_status !== 'disponible') {
                 throw ValidationException::withMessages([

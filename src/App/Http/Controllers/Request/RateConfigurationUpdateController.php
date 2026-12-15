@@ -12,8 +12,8 @@ class RateConfigurationUpdateController extends Controller
     public function __invoke(Request $request, $id)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $user || ! $user->hasPermission('tarifas.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $request->validate([

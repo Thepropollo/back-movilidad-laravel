@@ -8,6 +8,7 @@ use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
 use Domain\Requests\Support\DocxTemplate;
+use Domain\Requests\Support\OfficeConverter;
 use Domain\Requests\Support\RequestWorkflow;
 use Domain\Requests\Support\SignatureQr;
 use Domain\Requests\Support\SimplePdf;
@@ -16,6 +17,7 @@ use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -62,6 +64,10 @@ class GenerateInstitutionalDocumentAction
             throw ValidationException::withMessages(['type' => ['Tipo de documento no soportado.']]);
         }
 
+        if ($existing = $this->existingUniqueDocument($type, $requestId)) {
+            return $this->refreshUnsigned($existing);
+        }
+
         $this->signingDocumentId = null;
         $binary = $this->buildPdf($type, $requestId, $workOrderId, $issueLogId, $filters);
         $hash = hash('sha256', $binary);
@@ -100,6 +106,32 @@ class GenerateInstitutionalDocumentAction
         return $document;
     }
 
+    /**
+     * Tipos con una sola orden por solicitud. Los demás (orden de taller, novedad, acta) admiten varias instancias.
+     *
+     * @var list<string>
+     */
+    public const UNIQUE_PER_REQUEST = ['orden_movilizacion', 'hoja_ruta'];
+
+    /**
+     * Reutiliza la orden existente de la solicitud: prefiere la firmada y, si no hay, la más reciente.
+     * shortcut: sin bloqueo de fila, dos generaciones simultáneas podrían crear dos órdenes; subir a lockForUpdate sobre la solicitud si ocurre.
+     */
+    private function existingUniqueDocument(string $type, ?int $requestId): ?GeneratedDocument
+    {
+        if ($requestId === null || ! in_array($type, self::UNIQUE_PER_REQUEST, true)) {
+            return null;
+        }
+
+        return GeneratedDocument::query()
+            ->where('document_type', $type)
+            ->where('request_id', $requestId)
+            ->withCount('signatures')
+            ->orderByDesc('signatures_count')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public function rebuild(GeneratedDocument $document): string
     {
         $this->signingDocumentId = $document->id;
@@ -112,6 +144,49 @@ class GenerateInstitutionalDocumentAction
         );
         Storage::disk('local')->put($document->file_path, $binary);
         $document->update(['file_hash' => hash('sha256', $binary)]);
+
+        return $binary;
+    }
+
+    /**
+     * Regenera un .docx generado que aún no tiene firmas, para que no muestre datos viejos.
+     * Los documentos firmados no se tocan: su hash es el que se firmó.
+     */
+    public function refreshUnsigned(GeneratedDocument $document): GeneratedDocument
+    {
+        if ($document->source !== 'generated'
+            || $document->mime_type !== self::DOCX_MIME
+            || ! in_array($document->document_type, self::DOCX_TYPES, true)
+            || ($document->request_id === null && $document->work_order_id === null && $document->issue_log_id === null)
+            || $document->signatures()->exists()) {
+            return $document;
+        }
+
+        $this->rebuild($document);
+
+        return $document->fresh();
+    }
+
+    /**
+     * Reconstruye un documento legado guardado como PDF: los tipos DOCX/XLSX se convierten a PDF
+     * para no mezclar formatos bajo un nombre .pdf. Usar solo para documentos sin firmas.
+     */
+    public function rebuildAsPdf(GeneratedDocument $document): string
+    {
+        $this->signingDocumentId = $document->id;
+        $binary = $this->buildPdf(
+            $document->document_type,
+            $document->request_id,
+            $document->work_order_id,
+            $document->issue_log_id,
+            []
+        );
+        [$extension] = $this->formatOf($document->document_type);
+        if ($extension !== 'pdf') {
+            $binary = app(OfficeConverter::class)->toPdf($binary, $extension);
+        }
+        Storage::disk('local')->put($document->file_path, $binary);
+        $document->update(['file_hash' => hash('sha256', $binary), 'mime_type' => 'application/pdf']);
 
         return $binary;
     }
@@ -198,6 +273,17 @@ class GenerateInstitutionalDocumentAction
         return $lines;
     }
 
+    /** Avisa en el log si una firma no encontró su hueco en la plantilla; no detiene la generación. */
+    private function logUnwrittenSignature(bool $written, string $type, string $label): void
+    {
+        if (! $written) {
+            Log::warning('Firma no impresa: no se encontró su hueco en la plantilla.', ['document_type' => $type, 'label' => $label]);
+        }
+    }
+
+    /** Texto visible cuando un dato requerido del documento aún no está cargado. */
+    public const PENDING_DATA = 'Pendiente de datos';
+
     private function ordenDocx(MobilizationRequest $request): string
     {
         $request->loadMissing([
@@ -209,16 +295,15 @@ class GenerateInstitutionalDocumentAction
             'routeSheet.driver.licenses',
             'passengers',
         ]);
-        $externa = $request->mobilization_type === 'externa';
-        $template = DocxTemplate::fromFile(self::TEMPLATE_DIR.($externa
-            ? 'PST-01-F-09-orden-movilizacion-externa.docx'
-            : 'PST-01-F-003-orden-movilizacion-interna.docx'));
+        // Orden externa usa el mismo formato que la interna (confirmado por el usuario).
+        $template = DocxTemplate::fromFile(self::TEMPLATE_DIR.'PST-01-F-003-orden-movilizacion-interna.docx');
 
         $driverUser = $request->routeSheet?->driver?->user;
         $license = $request->routeSheet?->driver?->licenses?->first();
         $vehicle = $request->routeSheet?->vehicle;
         $secretaria = $request->secretariaApprover;
-        $rector = $request->rectorateApprover;
+        // Nombre de autoridad solo cuando ya firmó su espacio; sin firma la celda queda como en la plantilla.
+        $autoridad = $this->signedRows()['autoridad'] ?? null;
         $requester = $request->requester;
 
         $template->setRight('No.', str_pad((string) $request->id, 3, '0', STR_PAD_LEFT));
@@ -229,9 +314,11 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('Hora', $this->hhmm($request->return_time), 1);
         $template->setRight('Motivo', $request->travel_reason);
         $template->setRight('No. Ocupantes', $request->occupant_count ?: max(1, $request->passengers->count()));
-        $template->setInline('AUTORIZACIÓN', $this->personName($rector ?? $secretaria));
+        if ($autoridad) {
+            $this->logUnwrittenSignature($template->setInline('AUTORIZACIÓN', $autoridad['name']), 'orden_movilizacion', 'AUTORIZACIÓN');
+        }
         $template->setRight('Fecha', optional($request->created_at)?->format('d/m/Y'));
-        $template->setRight('No. De Comunicación', $request->communication_number ?: 'SIN NÚMERO');
+        $template->setRight('No. De Comunicación', $request->communication_number ?: self::PENDING_DATA);
         $template->setRight('Lugar Origen', $request->origin);
         $template->setRight('Lugar Destino', $request->destination);
         $template->setRight('Kilometraje Inicio', $request->routeSheet?->initial_mileage);
@@ -245,16 +332,18 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('Número de Placa', $vehicle?->plate);
         $template->setRight('Marca/Modelo', trim(($vehicle?->brand.' '.$vehicle?->model) ?: ''));
         $template->setRight('Color', $vehicle?->color);
-        $template->setRight('Número Matrícula', $vehicle?->registration_number);
+        $template->setRight('Número Matrícula', $vehicle?->registration_number ?: self::PENDING_DATA);
 
         $template->setRight('Nombres', $this->personName($requester), 1);
-        $template->setRight('Cargo', $requester?->job_title, 1);
+        $template->setRight('Cargo', $requester?->job_title ?: self::PENDING_DATA, 1);
 
         $template->setRight('Elaborado por', $this->personName($secretaria));
         $template->setRight('Fecha de Emisión', now()->format('d/m/Y'));
 
-        $template->appendBelowLabel('AUTORIZACIÓN', $this->signatureLines('orden_movilizacion'), 0);
-        $template->setBelow('AUTORIZACIÓN', $this->personName($rector ?? $secretaria), 0, 2);
+        $this->logUnwrittenSignature($template->appendBelowLabel('AUTORIZACIÓN', $this->signatureLines('orden_movilizacion'), 0), 'orden_movilizacion', 'AUTORIZACIÓN');
+        if ($autoridad) {
+            $this->logUnwrittenSignature($template->setBelow('AUTORIZACIÓN', $autoridad['name'], 0, 2), 'orden_movilizacion', 'AUTORIZACIÓN');
+        }
 
         return $template->toBinary();
     }
@@ -334,10 +423,10 @@ class GenerateInstitutionalDocumentAction
             'N.º ALUMNOS' => $request->passengers->where('invitation_status', 'aceptado')->count(),
             'CURSO' => '',
             'FACULTAD/EXTENSIÓN' => $requester?->faculty_institution,
-            'CARRERA' => $request->academic_program,
+            'CARRERA' => $request->academic_program ?: self::PENDING_DATA,
         ]);
         $template->setCellPairs('N.º SERVIDORES PÚBLICOS', [
-            'N.º SERVIDORES PÚBLICOS' => $request->public_servants_count,
+            'N.º SERVIDORES PÚBLICOS' => $request->public_servants_count ?? self::PENDING_DATA,
             'UNIDAD, ÁREA O DEPARTAMENTO' => '',
         ]);
 
@@ -355,11 +444,11 @@ class GenerateInstitutionalDocumentAction
         ])->values()->all();
         $template->fillRepeatingRows(0, 9, $stops);
 
-        $template->appendInCell('FIRMA CHOFER', $this->signatureLines('hoja_ruta', 'conductor'));
-        $template->appendInCell('FIRMA COMISIONADO', $this->signatureLines('hoja_ruta', 'solicitante'));
+        $this->logUnwrittenSignature($template->appendInCell('FIRMA CHOFER', $this->signatureLines('hoja_ruta', 'conductor')), 'hoja_ruta', 'FIRMA CHOFER');
+        $this->logUnwrittenSignature($template->appendInCell('FIRMA COMISIONADO', $this->signatureLines('hoja_ruta', 'solicitante')), 'hoja_ruta', 'FIRMA COMISIONADO');
         $secretariaLines = $this->signatureLines('hoja_ruta', 'secretaria');
         if ($secretariaLines !== []) {
-            $template->appendInCell('OBSERVACIONES', array_merge(['Secretaría de Transporte:'], $secretariaLines));
+            $this->logUnwrittenSignature($template->appendInCell('OBSERVACIONES', array_merge(['Secretaría de Transporte:'], $secretariaLines)), 'hoja_ruta', 'OBSERVACIONES');
         }
 
         return $template->toBinary();
@@ -403,7 +492,7 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('Marca', $vehicle?->brand);
         $template->setRight('Modelo', $vehicle?->model);
         $template->setRight('Año', $vehicle?->year);
-        $template->setRight('Matrícula', $vehicle?->registration_number);
+        $template->setRight('Matrícula', $vehicle?->registration_number ?: self::PENDING_DATA);
         $template->setRight('Placas', $vehicle?->plate);
         $template->setRight('Color', $vehicle?->color);
         $template->setRight('Fecha de salida', optional($request->departure_date)?->format('d/m/Y'));
@@ -446,14 +535,14 @@ class GenerateInstitutionalDocumentAction
         if ($observations !== []) {
             // Un solo párrafo: la celda de observaciones no debe crecer y empujar la firma a otra hoja.
             $template->removeEmptyParagraphs('OBSERVACIONES');
-            $template->appendInCell('OBSERVACIONES', [implode(' ', $observations)]);
+            $this->logUnwrittenSignature($template->appendInCell('OBSERVACIONES', [implode(' ', $observations)]), 'acta_entrega', 'OBSERVACIONES');
         }
 
         // Sin firma se conserva el texto "Nombre / Firma" de la plantilla.
         foreach ([['ENTREGADO POR', 'mecanico'], ['RECIBIDO POR', 'conductor']] as [$label, $slot]) {
             $summary = $this->signatureSummary('acta_entrega', $slot);
             if ($summary !== '') {
-                $template->setBelow($label, $summary, 0, 1);
+                $this->logUnwrittenSignature($template->setBelow($label, $summary, 0, 1), 'acta_entrega', $label);
             }
         }
 
@@ -485,8 +574,10 @@ class GenerateInstitutionalDocumentAction
         }
         $template->setBelow('DETALLE', $detail, 0, 1);
 
-        $template->appendBelowLabel('SUPERVISOR/A SECCIÓN TRANSPORTE', $this->signatureLines('orden_taller', 'secretaria'));
-        $template->appendBelowLabel('MECÁNICO/A', $this->signatureLines('orden_taller', 'mecanico'));
+        $this->logUnwrittenSignature($template->appendBelowLabel('SUPERVISOR/A SECCIÓN TRANSPORTE', $this->signatureLines('orden_taller', 'secretaria')), 'orden_taller', 'SUPERVISOR/A SECCIÓN TRANSPORTE');
+        $this->logUnwrittenSignature($template->appendBelowLabel('MECÁNICO/A', $this->signatureLines('orden_taller', 'mecanico')), 'orden_taller', 'MECÁNICO/A');
+        $this->logUnwrittenSignature($template->appendBelowLabel('ELECTRICISTA', $this->signatureLines('orden_taller', 'electricista')), 'orden_taller', 'ELECTRICISTA');
+        $this->logUnwrittenSignature($template->appendBelowLabel('ANALISTA DE TRANSPORTE', $this->signatureLines('orden_taller', 'analista'), 0, true), 'orden_taller', 'ANALISTA DE TRANSPORTE');
 
         return $template->toBinary();
     }
@@ -530,8 +621,8 @@ class GenerateInstitutionalDocumentAction
         $template->removeEmptyParagraphs('OBSERVACIONES');
         $template->appendInCell('OBSERVACIONES', [implode(' ', $observations)]);
 
-        $template->appendBelowLabel('MECÁNICO RESPONSABLE', $this->signatureLines('provision_lubricantes', 'mecanico'));
-        $template->appendBelowLabel('CONDUCTOR O CUSTODIO DEL VEHÍCULO', $this->signatureLines('provision_lubricantes', 'secretaria'));
+        $this->logUnwrittenSignature($template->appendBelowLabel('MECÁNICO RESPONSABLE', $this->signatureLines('provision_lubricantes', 'mecanico')), 'provision_lubricantes', 'MECÁNICO RESPONSABLE');
+        $this->logUnwrittenSignature($template->appendBelowLabel('CONDUCTOR O CUSTODIO DEL VEHÍCULO', $this->signatureLines('provision_lubricantes', 'conductor')), 'provision_lubricantes', 'CONDUCTOR O CUSTODIO DEL VEHÍCULO');
 
         return $template->toBinary();
     }
@@ -549,9 +640,9 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('KILOMETRAJE', $vehicle?->current_mileage);
         $template->appendInCell('NOVEDADES', [(string) $issue->description]);
 
-        $template->appendBelowLabel('MECÁNICO RESPONSABLE', $this->signatureLines('libro_novedades', 'mecanico'));
-        $template->appendBelowLabel('CUSTODIO DEL VEHÍCULO', $this->signatureLines('libro_novedades', 'conductor'));
-        $template->appendBelowLabel('ANALISTA DE TRANSPORTE', $this->signatureLines('libro_novedades', 'secretaria'), 0, true);
+        $this->logUnwrittenSignature($template->appendBelowLabel('MECÁNICO RESPONSABLE', $this->signatureLines('libro_novedades', 'mecanico')), 'libro_novedades', 'MECÁNICO RESPONSABLE');
+        $this->logUnwrittenSignature($template->appendBelowLabel('CUSTODIO DEL VEHÍCULO', $this->signatureLines('libro_novedades', 'conductor')), 'libro_novedades', 'CUSTODIO DEL VEHÍCULO');
+        $this->logUnwrittenSignature($template->appendBelowLabel('ANALISTA DE TRANSPORTE', $this->signatureLines('libro_novedades', 'secretaria'), 0, true), 'libro_novedades', 'ANALISTA DE TRANSPORTE');
 
         return $template->toBinary();
     }

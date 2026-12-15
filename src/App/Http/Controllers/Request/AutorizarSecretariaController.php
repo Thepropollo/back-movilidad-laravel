@@ -12,8 +12,8 @@ class AutorizarSecretariaController extends Controller
     public function __invoke(Request $request, int $id)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado: se requiere Secretaría.'], 403);
+        if (! $user || ! $user->hasPermission('viajes.autorizar')) {
+            return $this->permissionDenied();
         }
 
         $mobilization = MobilizationRequest::findOrFail($id);

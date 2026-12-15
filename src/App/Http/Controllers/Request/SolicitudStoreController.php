@@ -33,7 +33,7 @@ class SolicitudStoreController extends Controller
             'return_time' => 'required|date_format:H:i',
             'declaracion_fondos_aceptada' => 'nullable|boolean',
             'occupant_count' => 'nullable|integer|min:1|max:80',
-            'communication_number' => 'nullable|string|max:80',
+            'communication_number' => 'nullable|string|max:80|unique:mobilization_requests,communication_number',
             'activity_type' => 'nullable|string|max:50',
             'academic_program' => 'nullable|string|max:150',
             'public_servants_count' => 'nullable|integer|min:0|max:80',

@@ -13,8 +13,8 @@ class AdminVehicleController extends Controller
     public function index(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         return response()->json(Vehicle::orderBy('plate')->get());
@@ -23,8 +23,8 @@ class AdminVehicleController extends Controller
     public function store(Request $request)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $request->validate([
@@ -62,8 +62,8 @@ class AdminVehicleController extends Controller
     public function update(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $vehicle = Vehicle::findOrFail($id);
@@ -102,8 +102,8 @@ class AdminVehicleController extends Controller
     public function destroy(Request $request, $id)
     {
         $admin = $request->user();
-        if (! $admin || ! $admin->hasRole('secretaria')) {
-            return response()->json(['message' => 'No autorizado.'], 403);
+        if (! $admin || ! $admin->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $vehicle = Vehicle::findOrFail($id);

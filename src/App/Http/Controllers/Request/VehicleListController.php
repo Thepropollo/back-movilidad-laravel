@@ -13,8 +13,8 @@ class VehicleListController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        if (! $user || ! $user->hasRole(['secretaria', 'jefe_transporte'])) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+        if (! $user || ! $user->hasPermission('flota.gestionar')) {
+            return $this->permissionDenied();
         }
 
         $vehicles = Vehicle::with('legalDocuments')->get()->map(function ($vehicle) {
@@ -72,6 +72,7 @@ class VehicleListController extends Controller
                 'year' => $vehicle->year,
                 'color' => $vehicle->color,
                 'fuel_type' => $vehicle->fuel_type,
+                'seats' => $vehicle->seats,
                 'current_mileage' => $vehicle->current_mileage,
                 'next_oil_change_mileage' => $vehicle->next_oil_change_mileage,
                 'operational_status' => $vehicle->operational_status,

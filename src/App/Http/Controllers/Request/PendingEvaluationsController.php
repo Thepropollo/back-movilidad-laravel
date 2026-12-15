@@ -17,14 +17,9 @@ class PendingEvaluationsController extends Controller
 
         $pending = RouteSheet::with(['vehicle', 'driver.user', 'request'])
             ->where('trip_status', 'pendiente_feedback')
-            ->where(function ($query) use ($user) {
-                $query
-                    ->whereHas('request', function ($requestQuery) use ($user) {
-                        $requestQuery->where('requester_id', $user->id);
-                    })
-                    ->orWhereHas('request.passengers', function ($passengerQuery) use ($user) {
-                        $passengerQuery->where('user_id', $user->id);
-                    });
+            // Mismo criterio que RecordTripEvaluationAction: solo participantes que aceptaron.
+            ->whereHas('request.passengers', function ($passengerQuery) use ($user) {
+                $passengerQuery->where('user_id', $user->id)->where('invitation_status', 'aceptado');
             })
             ->whereDoesntHave('evaluations', function ($query) use ($user) {
                 $query->where('passenger_id', $user->id);
