@@ -53,7 +53,7 @@ class GenerateInstitutionalDocumentAction
 
         $filename = $type.'-'.Str::uuid().'.pdf';
         $path = 'documentos/'.$filename;
-        Storage::disk('local')->put($path, $binary);
+        Storage::disk()->put($path, $binary);
 
         $document = GeneratedDocument::create([
             'document_type' => $type,
@@ -94,7 +94,7 @@ class GenerateInstitutionalDocumentAction
             $document->issue_log_id,
             []
         );
-        Storage::disk('local')->put($document->file_path, $binary);
+        Storage::disk()->put($document->file_path, $binary);
         $document->update(['file_hash' => hash('sha256', $binary)]);
 
         return $binary;

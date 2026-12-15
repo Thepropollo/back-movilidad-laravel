@@ -130,7 +130,7 @@ class InstitutionalDocumentController extends Controller
         $this->assertAttachmentLimit($data);
 
         $file = $request->file('file');
-        $path = $file->store('documentos', 'local');
+        $path = $file->store('documentos');
         if (! $path) {
             abort(500, 'No se pudo guardar el archivo. Intente nuevamente.');
         }
@@ -239,13 +239,13 @@ class InstitutionalDocumentController extends Controller
         $document = GeneratedDocument::findOrFail($id);
         $this->assertCanDownload($request->user(), $document);
 
-        if (! Storage::disk('local')->exists($document->file_path)) {
+        if (! Storage::disk()->exists($document->file_path)) {
             abort(404, 'Archivo no encontrado.');
         }
 
         $filename = str_replace(['"', "\r", "\n"], '', $document->original_filename);
 
-        return Storage::disk('local')->response(
+        return Storage::disk()->response(
             $document->file_path,
             $filename,
             [
@@ -407,11 +407,11 @@ class InstitutionalDocumentController extends Controller
 
     private function hashStoredFile(?string $path): ?string
     {
-        if (! $path || ! Storage::disk('local')->exists($path)) {
+        if (! $path || ! Storage::disk()->exists($path)) {
             return null;
         }
 
-        $stream = Storage::disk('local')->readStream($path);
+        $stream = Storage::disk()->readStream($path);
         if (! is_resource($stream)) {
             return null;
         }

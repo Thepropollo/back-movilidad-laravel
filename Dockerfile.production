@@ -1,0 +1,22 @@
+# Production API image (used by render.yaml): FrankenPHP serves Laravel on $PORT, 8080 by default.
+# The host terminates HTTPS in front of it.
+FROM dunglas/frankenphp:1-php8.4
+
+RUN install-php-extensions bcmath gd intl opcache pcntl pdo_pgsql sodium zip \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    # Attachments accept up to 10 MB; PHP's defaults stop at 2 MB.
+    && printf 'upload_max_filesize=12M\npost_max_size=13M\n' > "$PHP_INI_DIR/conf.d/uploads.ini"
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY . .
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && mkdir -p storage/app/private storage/framework/cache/data storage/framework/sessions \
+        storage/framework/views storage/logs bootstrap/cache \
+    && useradd app \
+    && setcap -r /usr/local/bin/frankenphp \
+    && chown -R app:app storage bootstrap/cache /config/caddy /data/caddy
+
+USER app
+EXPOSE 8080
+CMD ["sh", "docker/start.sh"]
