@@ -2538,6 +2538,31 @@ paths:
         required: true
         schema:
           type: integer
+  /api/documentos/{id}/vista-previa:
+    get:
+      tags:
+      - Documentos y Firma Digital
+      summary: Vista previa en PDF del documento (DOCX/XLSX convertidos con LibreOffice)
+      description: Devuelve el documento como PDF inline. Un PDF se sirve tal cual; DOCX y XLSX se convierten. Responde 422 si la conversión falla.
+      operationId: get_api_documentos_id_vista_previa
+      responses:
+        '200':
+          description: Flujo binario del PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '422':
+          description: No se pudo convertir el documento a PDF
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
   /api/documentos/{id}/archivo:
     get:
       tags:
@@ -2553,6 +2578,72 @@ paths:
               schema:
                 type: string
                 format: binary
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/documentos/{id}/constancia-firmas:
+    get:
+      tags:
+      - Documentos y Firma Digital
+      summary: Descargar constancia PDF de firmas del documento
+      description: Descargar constancia PDF de firmas del documento. Requiere que el documento tenga al menos una firma.
+      operationId: get_api_documentos_id_constancia_firmas
+      responses:
+        '200':
+          description: Flujo binario del PDF de constancia de firmas
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: El documento aún no tiene firmas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/documentos/{id}/paquete-firmado:
+    get:
+      tags:
+      - Documentos y Firma Digital
+      summary: Descargar paquete PDF firmado del documento
+      description: Descargar paquete PDF firmado del documento. Requiere que el documento tenga al menos una firma.
+      operationId: get_api_documentos_id_paquete_firmado
+      responses:
+        '200':
+          description: Flujo binario del PDF firmado
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: El documento aún no tiene firmas o no se pudo generar el paquete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
       parameters:
@@ -3025,6 +3116,56 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+  /api/auditoria/peticiones:
+    get:
+      tags:
+      - Reportes y Métricas
+      summary: Listado de peticiones que cambian datos (POST, PUT, PATCH, DELETE)
+      description: 'Filtros: method, user, path, status (exacto o 2xx/4xx/5xx), from, to (YYYY-MM-DD).'
+      operationId: get_api_auditoria_peticiones
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+      security:
+      - bearerAuth: []
+  /api/auditoria/peticiones/{id}:
+    get:
+      tags:
+      - Reportes y Métricas
+      summary: Detalle de una petición auditada
+      description: Detalle de una petición auditada
+      operationId: get_api_auditoria_peticiones_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '404':
+          description: Registro no encontrado
+      security:
+      - bearerAuth: []
   /api/tarifas:
     get:
       tags:
@@ -3331,6 +3472,26 @@ paths:
       responses: *id002
       security: *id003
       parameters: *id004
+  /api/admin/permisos:
+    get:
+      tags:
+      - Administración Maestra
+      summary: Catálogo de permisos del sistema (solo administrador)
+      description: Devuelve [{ key, label, description, group }] para construir la matriz rol × permiso.
+      operationId: get_api_admin_permisos
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+      security:
+      - bearerAuth: []
   /api/admin/roles:
     get:
       tags:
@@ -3351,6 +3512,51 @@ paths:
           description: Permisos insuficientes para este recurso
         '422':
           description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+  /api/admin/roles/{id}/permisos:
+    put:
+      tags:
+      - Administración Maestra
+      summary: Reemplazar el conjunto de permisos de un rol (solo administrador)
+      description: 'Body { permissions: [keys] }. Valida claves contra el catálogo. El rol administrador siempre conserva roles.gestionar y usuarios.gestionar. Los alias no admiten permisos propios (422).'
+      operationId: put_api_admin_roles_id_permisos
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - permissions
+              properties:
+                permissions:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Permisos actualizados. Devuelve { message, role } con role.permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Clave inexistente, rol alias o intento de quitar un permiso protegido del administrador
           content:
             application/json:
               schema:

@@ -12,13 +12,18 @@ class LoginUserAction
     {
         $user = User::where('email', $email)->first();
 
-        if (! $user || ! $user->is_active || ! Hash::check($password, $user->password)) {
+        if (! $user || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Las credenciales proporcionadas son incorrectas.'],
             ]);
         }
 
-        $user->tokens()->delete();
+        // Only someone who knows the password learns the account is disabled.
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['Su cuenta está desactivada. Contacte al administrador.'],
+            ]);
+        }
 
         $token = $user->createToken('auth_token')->plainTextToken;
 

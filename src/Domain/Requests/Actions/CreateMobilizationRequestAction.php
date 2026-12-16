@@ -5,6 +5,7 @@ namespace Domain\Requests\Actions;
 use Domain\Auth\Models\User;
 use Domain\Requests\DataTransferObjects\MobilizationRequestData;
 use Domain\Requests\Models\MobilizationRequest;
+use Domain\Requests\Support\CommunicationNumber;
 use Domain\Requests\Support\RequestWorkflow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,7 @@ class CreateMobilizationRequestAction
                 ]);
             }
 
+            // The transaction also holds CommunicationNumber::next's lock until the insert.
             return $this->create($data);
         });
     }
@@ -55,7 +57,9 @@ class CreateMobilizationRequestAction
             'status' => $data->status,
             'confirmation_deadline' => now()->addDays(2),
             'occupant_count' => $data->occupant_count,
-            'communication_number' => $data->communication_number,
+            'communication_number' => filled($data->communication_number)
+                ? $data->communication_number
+                : CommunicationNumber::next(now()->year),
             'activity_type' => $data->activity_type,
             'academic_program' => $data->academic_program,
             'public_servants_count' => $data->public_servants_count,

@@ -13,9 +13,13 @@ class UpdateUserAction
      * Update profile and access fields atomically, retaining secondary roles
      * while replacing the primary role.
      *
+     * When $roleNames is provided, the user's full role set is replaced by it
+     * (must include the primary role); otherwise only the primary role changes.
+     *
      * @param  array<string, mixed>  $attributes
+     * @param  list<string>|null  $roleNames
      */
-    public function execute(User $user, array $attributes, int $primaryRoleId, bool $isActive): User
+    public function execute(User $user, array $attributes, int $primaryRoleId, bool $isActive, ?array $roleNames = null): User
     {
         $primaryRole = Role::query()->findOrFail($primaryRoleId);
         $primaryName = RoleCatalog::canonicalize($primaryRole->name);
@@ -26,7 +30,9 @@ class UpdateUserAction
         if ($primaryName === null) {
             throw new \LogicException('El rol primario debe tener un nombre canónico.');
         }
-        $nextNames = RoleCatalog::replacePrimaryRole($currentNames, $currentPrimary, $primaryName);
+        $nextNames = $roleNames !== null
+            ? RoleCatalog::canonicalizeMany($roleNames)
+            : RoleCatalog::replacePrimaryRole($currentNames, $currentPrimary, $primaryName);
 
         $currentSet = $currentNames;
         $nextSet = $nextNames;

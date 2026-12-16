@@ -27,6 +27,19 @@ use Illuminate\Support\Facades\Hash;
 
 class OctoberOperationalSeeder extends Seeder
 {
+    /**
+     * Las fechas de este seeder se escribieron para octubre 2026 (17-oct = "hoy" del escenario).
+     * Se desplazan 52 días para que el 17-oct caiga en 2026-12-08, así los datos quedan recientes y reproducibles.
+     */
+    private const DESPLAZAMIENTO_DIAS = 52;
+
+    private static function desplazar(string $fecha): string
+    {
+        $carbon = Carbon::parse($fecha)->addDays(self::DESPLAZAMIENTO_DIAS);
+
+        return strlen($fecha) > 10 ? $carbon->toDateTimeString() : $carbon->toDateString();
+    }
+
     public function run(): void
     {
         if (! app()->environment(['local', 'testing'])) {
@@ -153,7 +166,7 @@ class OctoberOperationalSeeder extends Seeder
 
             // Registrar asistencias de conductores de octubre 2026 (días 1 al 17)
             for ($day = 1; $day <= 17; $day++) {
-                $dateStr = sprintf('2026-10-%02d', $day);
+                $dateStr = self::desplazar(sprintf('2026-10-%02d', $day));
                 // Si es fin de semana, solo algunos días tuvieron guardia
                 $carbonDate = Carbon::parse($dateStr);
                 $isWeekend = $carbonDate->isWeekend();
@@ -276,7 +289,7 @@ class OctoberOperationalSeeder extends Seeder
                 [
                     'vehicle_id' => $vehiculoDmax->id,
                     'reporting_driver_id' => $conductor2->user_id,
-                    'breakdown_date' => '2026-10-15',
+                    'breakdown_date' => self::desplazar('2026-10-15'),
                     'status' => 'en_revision',
                 ]
             );
@@ -290,7 +303,7 @@ class OctoberOperationalSeeder extends Seeder
                     'supervisor_id' => $secretaria?->id ?? 1,
                     'maintenance_type' => 'correctivo',
                     'work_details' => 'Sustitución inmediata de juego de pastillas de freno y rectificación ligera de discos.',
-                    'entry_date' => Carbon::parse('2026-10-16 08:30:00'),
+                    'entry_date' => Carbon::parse(self::desplazar('2026-10-16 08:30:00')),
                     'exit_date' => null, // Sigue en taller hoy
                 ]
             );
@@ -301,7 +314,7 @@ class OctoberOperationalSeeder extends Seeder
                 [
                     'vehicle_id' => $vehiculoToyota->id,
                     'reporting_driver_id' => $conductor1->user_id,
-                    'breakdown_date' => '2026-10-04',
+                    'breakdown_date' => self::desplazar('2026-10-04'),
                     'status' => 'solventado',
                 ]
             );
@@ -314,8 +327,8 @@ class OctoberOperationalSeeder extends Seeder
                     'supervisor_id' => $secretaria?->id ?? 1,
                     'maintenance_type' => 'preventivo',
                     'work_details' => 'Cambio de filtro de aire y limpieza de sensores MAF.',
-                    'entry_date' => Carbon::parse('2026-10-05 09:00:00'),
-                    'exit_date' => Carbon::parse('2026-10-05 16:30:00'),
+                    'entry_date' => Carbon::parse(self::desplazar('2026-10-05 09:00:00')),
+                    'exit_date' => Carbon::parse(self::desplazar('2026-10-05 16:30:00')),
                 ]
             );
 
@@ -329,8 +342,8 @@ class OctoberOperationalSeeder extends Seeder
                     'destino' => 'PORTOVIEJO',
                     'direccion' => 'Hospital General Verdi Cevallos Balda',
                     'motivo' => 'Supervisión de internado rotativo y prácticas clínicas de 8vo semestre.',
-                    'salida' => '2026-10-02 07:30:00',
-                    'retorno' => '2026-10-02 16:30:00',
+                    'salida' => self::desplazar('2026-10-02 07:30:00'),
+                    'retorno' => self::desplazar('2026-10-02 16:30:00'),
                     'dias' => 1,
                     'costo' => 45.00,
                     'ocupantes' => 12,
@@ -352,8 +365,8 @@ class OctoberOperationalSeeder extends Seeder
                     'destino' => 'CHONE',
                     'direccion' => 'Campamento de Obras Hidráulicas del Río Chone',
                     'motivo' => 'Levantamiento topográfico y ensayo de suelos con estudiantes de Ingeniería.',
-                    'salida' => '2026-10-05 06:45:00',
-                    'retorno' => '2026-10-06 18:00:00',
+                    'salida' => self::desplazar('2026-10-05 06:45:00'),
+                    'retorno' => self::desplazar('2026-10-06 18:00:00'),
                     'dias' => 2,
                     'costo' => 180.00,
                     'ocupantes' => 28,
@@ -375,8 +388,8 @@ class OctoberOperationalSeeder extends Seeder
                     'destino' => 'BAHÍA DE CARÁQUEZ',
                     'direccion' => 'Estación de Biodiversidad Marina ULEAM Bahía',
                     'motivo' => 'Monitoreo de parámetros fisicoquímicos en estuario y toma de muestras.',
-                    'salida' => '2026-10-08 07:00:00',
-                    'retorno' => '2026-10-08 17:30:00',
+                    'salida' => self::desplazar('2026-10-08 07:00:00'),
+                    'retorno' => self::desplazar('2026-10-08 17:30:00'),
                     'dias' => 1,
                     'costo' => 60.00,
                     'ocupantes' => 14,
@@ -398,8 +411,8 @@ class OctoberOperationalSeeder extends Seeder
                     'destino' => 'JIPIJAPA',
                     'direccion' => 'Campus Pedagógico y Unidad Educativa del Milenio',
                     'motivo' => 'Evaluación de proyectos de vinculación escolar y talleres pedagógicos.',
-                    'salida' => '2026-10-12 08:00:00',
-                    'retorno' => '2026-10-12 16:00:00',
+                    'salida' => self::desplazar('2026-10-12 08:00:00'),
+                    'retorno' => self::desplazar('2026-10-12 16:00:00'),
                     'dias' => 1,
                     'costo' => 50.00,
                     'ocupantes' => 10,
@@ -421,8 +434,8 @@ class OctoberOperationalSeeder extends Seeder
                     'destino' => 'QUITO',
                     'direccion' => 'Sede Senescyt y Auditorio EPN',
                     'motivo' => 'Mesa técnica interinstitucional sobre acreditación de carreras de software.',
-                    'salida' => '2026-10-13 06:00:00',
-                    'retorno' => '2026-10-14 20:00:00',
+                    'salida' => self::desplazar('2026-10-13 06:00:00'),
+                    'retorno' => self::desplazar('2026-10-14 20:00:00'),
                     'dias' => 2,
                     'costo' => 240.00,
                     'ocupantes' => 4,
@@ -477,6 +490,7 @@ class OctoberOperationalSeeder extends Seeder
                         'trip_status' => 'finalizado',
                         'driver_response' => 'aceptado',
                         'driver_responded_at' => $dep->copy()->subDays(2),
+                        'created_at' => $dep->copy()->subDays(3),
                     ]
                 );
 
@@ -537,7 +551,7 @@ class OctoberOperationalSeeder extends Seeder
             $solicitudHoy = MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Participación en el Congreso Nacional de Tecnologías Aplicadas e Inteligencia Artificial.',
-                    'departure_date' => '2026-10-17',
+                    'departure_date' => self::desplazar('2026-10-17'),
                 ],
                 [
                     'requester_id' => $docenteInformatica?->id ?? 1,
@@ -546,7 +560,7 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'GUAYAQUIL',
                     'destination_address' => 'Universidad de Guayaquil, Facultad de Ingeniería',
                     'departure_time' => '06:30:00',
-                    'return_date' => '2026-10-17',
+                    'return_date' => self::desplazar('2026-10-17'),
                     'return_time' => '21:00:00',
                     'estimated_days' => 1,
                     'projected_cost' => 95.00,
@@ -554,7 +568,7 @@ class OctoberOperationalSeeder extends Seeder
                     'occupant_count' => 5,
                     'secretaria_approver_id' => $secretaria?->id,
                     'rectorate_approver_id' => $vicerrector?->id,
-                    'created_at' => Carbon::parse('2026-10-14 10:00:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-14 10:00:00')),
                 ]
             );
 
@@ -568,7 +582,8 @@ class OctoberOperationalSeeder extends Seeder
                     'final_mileage' => null, // Aún en ruta
                     'trip_status' => 'en_ruta', // Conductor viajando en este instante
                     'driver_response' => 'aceptado',
-                    'driver_responded_at' => Carbon::parse('2026-10-16 14:20:00'),
+                    'driver_responded_at' => Carbon::parse(self::desplazar('2026-10-16 14:20:00')),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-16 14:20:00')),
                 ]
             );
 
@@ -578,8 +593,8 @@ class OctoberOperationalSeeder extends Seeder
                 [
                     'location' => 'Manta - Campus Matriz ULEAM',
                     'visited_canton' => 'Manta',
-                    'departure_at' => Carbon::parse('2026-10-17 06:35:00'),
-                    'arrival_time' => Carbon::parse('2026-10-17 06:30:00'),
+                    'departure_at' => Carbon::parse(self::desplazar('2026-10-17 06:35:00')),
+                    'arrival_time' => Carbon::parse(self::desplazar('2026-10-17 06:30:00')),
                     'odometer_km' => 48200,
                     'latitude' => -0.9537,
                     'longitude' => -80.7189,
@@ -592,8 +607,8 @@ class OctoberOperationalSeeder extends Seeder
                 [
                     'location' => 'Jipijapa - Parada de Control Peaje',
                     'visited_canton' => 'Jipijapa',
-                    'departure_at' => Carbon::parse('2026-10-17 08:00:00'),
-                    'arrival_time' => Carbon::parse('2026-10-17 07:50:00'),
+                    'departure_at' => Carbon::parse(self::desplazar('2026-10-17 08:00:00')),
+                    'arrival_time' => Carbon::parse(self::desplazar('2026-10-17 07:50:00')),
                     'odometer_km' => 48255,
                     'latitude' => -1.3486,
                     'longitude' => -80.5786,
@@ -612,7 +627,7 @@ class OctoberOperationalSeeder extends Seeder
                     'actual_dispatched_gallons' => 16.0,
                     'total_amount_paid' => 28.80,
                     'order_status' => 'despachada',
-                    'dispatch_date' => Carbon::parse('2026-10-17 06:15:00'),
+                    'dispatch_date' => Carbon::parse(self::desplazar('2026-10-17 06:15:00')),
                 ]
             );
 
@@ -621,7 +636,7 @@ class OctoberOperationalSeeder extends Seeder
             $solicitudManana = MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Práctica de campo de Topografía y Obras Viales en Chone.',
-                    'departure_date' => '2026-10-18',
+                    'departure_date' => self::desplazar('2026-10-18'),
                 ],
                 [
                     'requester_id' => $docenteCivil->id,
@@ -630,14 +645,14 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'CHONE',
                     'destination_address' => 'Campus Extensión ULEAM Chone y Río Grande',
                     'departure_time' => '07:00:00',
-                    'return_date' => '2026-10-18',
+                    'return_date' => self::desplazar('2026-10-18'),
                     'return_time' => '17:00:00',
                     'estimated_days' => 1,
                     'projected_cost' => 110.00,
                     'status' => 'aprobada',
                     'occupant_count' => 32,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'created_at' => Carbon::parse('2026-10-15 09:30:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-15 09:30:00')),
                 ]
             );
 
@@ -651,7 +666,8 @@ class OctoberOperationalSeeder extends Seeder
                     'final_mileage' => null,
                     'trip_status' => 'programado', // Salida en 48 horas lista
                     'driver_response' => 'aceptado',
-                    'driver_responded_at' => Carbon::parse('2026-10-16 16:00:00'),
+                    'driver_responded_at' => Carbon::parse(self::desplazar('2026-10-16 16:00:00')),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-16 16:00:00')),
                 ]
             );
 
@@ -659,7 +675,7 @@ class OctoberOperationalSeeder extends Seeder
             $solicitudPasadoManana = MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Brigada médica comunitaria y atención odontológica preventiva.',
-                    'departure_date' => '2026-10-19',
+                    'departure_date' => self::desplazar('2026-10-19'),
                 ],
                 [
                     'requester_id' => $docenteMedicina->id,
@@ -668,14 +684,14 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'PEDERNALES',
                     'destination_address' => 'Centro de Salud Cojimíes y Campus Pedernales',
                     'departure_time' => '06:00:00',
-                    'return_date' => '2026-10-20',
+                    'return_date' => self::desplazar('2026-10-20'),
                     'return_time' => '18:00:00',
                     'estimated_days' => 2,
                     'projected_cost' => 195.00,
                     'status' => 'aprobada',
                     'occupant_count' => 15,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'created_at' => Carbon::parse('2026-10-16 11:00:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-16 11:00:00')),
                 ]
             );
 
@@ -696,7 +712,7 @@ class OctoberOperationalSeeder extends Seeder
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Toma de muestras oceanográficas en la Bahía de Caráquez para tesis de grado.',
-                    'departure_date' => '2026-10-22',
+                    'departure_date' => self::desplazar('2026-10-22'),
                 ],
                 [
                     'requester_id' => $docenteMar->id,
@@ -705,20 +721,20 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'BAHÍA DE CARÁQUEZ',
                     'destination_address' => 'Isla Corazón y Estuario del Río Chone',
                     'departure_time' => '07:30:00',
-                    'return_date' => '2026-10-22',
+                    'return_date' => self::desplazar('2026-10-22'),
                     'return_time' => '17:00:00',
                     'estimated_days' => 1,
                     'projected_cost' => 55.00,
                     'status' => 'pendiente_secretaria', // Para que Secretaría autorice en su bandeja
                     'occupant_count' => 8,
-                    'created_at' => Carbon::parse('2026-10-17 09:15:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-17 09:15:00')),
                 ]
             );
 
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Taller de articulación curricular y capacitación docente en la Extensión El Carmen.',
-                    'departure_date' => '2026-10-23',
+                    'departure_date' => self::desplazar('2026-10-23'),
                 ],
                 [
                     'requester_id' => $docenteEducacion->id,
@@ -727,13 +743,13 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'EL CARMEN',
                     'destination_address' => 'Campus Extensión ULEAM El Carmen',
                     'departure_time' => '06:30:00',
-                    'return_date' => '2026-10-24',
+                    'return_date' => self::desplazar('2026-10-24'),
                     'return_time' => '18:00:00',
                     'estimated_days' => 2,
                     'projected_cost' => 160.00,
                     'status' => 'pendiente_secretaria',
                     'occupant_count' => 14,
-                    'created_at' => Carbon::parse('2026-10-17 11:30:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-17 11:30:00')),
                 ]
             );
 
@@ -741,7 +757,7 @@ class OctoberOperationalSeeder extends Seeder
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Representación institucional en la Cumbre de Decanos de Ingeniería del Ecuador en Cuenca.',
-                    'departure_date' => '2026-10-25',
+                    'departure_date' => self::desplazar('2026-10-25'),
                 ],
                 [
                     'requester_id' => $docenteCivil->id,
@@ -750,21 +766,21 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'CUENCA',
                     'destination_address' => 'Universidad de Cuenca, Auditorio Central',
                     'departure_time' => '05:30:00',
-                    'return_date' => '2026-10-27',
+                    'return_date' => self::desplazar('2026-10-27'),
                     'return_time' => '20:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 380.00,
                     'status' => 'pendiente_rectorado', // En espera de visto bueno de Vicerrector
                     'occupant_count' => 4,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'created_at' => Carbon::parse('2026-10-16 15:45:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-16 15:45:00')),
                 ]
             );
 
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Pasantía de investigación epidemiológica en el Instituto Nacional de Salud Pública (INSPI) Quito.',
-                    'departure_date' => '2026-10-28',
+                    'departure_date' => self::desplazar('2026-10-28'),
                 ],
                 [
                     'requester_id' => $docenteMedicina->id,
@@ -773,14 +789,14 @@ class OctoberOperationalSeeder extends Seeder
                     'destination' => 'QUITO',
                     'destination_address' => 'Laboratorios Centrales del INSPI Quito',
                     'departure_time' => '06:00:00',
-                    'return_date' => '2026-10-30',
+                    'return_date' => self::desplazar('2026-10-30'),
                     'return_time' => '19:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 420.00,
                     'status' => 'pendiente_rectorado',
                     'occupant_count' => 6,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'created_at' => Carbon::parse('2026-10-17 14:00:00'),
+                    'created_at' => Carbon::parse(self::desplazar('2026-10-17 14:00:00')),
                 ]
             );
         });

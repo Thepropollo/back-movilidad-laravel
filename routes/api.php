@@ -7,13 +7,17 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Request\AdminDriverController;
 use App\Http\Controllers\Request\AdminFacultyReportController;
 use App\Http\Controllers\Request\AdminKpiController;
+use App\Http\Controllers\Request\AdminPermissionController;
 use App\Http\Controllers\Request\AdminRoleController;
+use App\Http\Controllers\Request\AdminRolePermissionController;
 use App\Http\Controllers\Request\AdminServiceStationController;
 use App\Http\Controllers\Request\AdminUserController;
 use App\Http\Controllers\Request\AdminVehicleController;
 use App\Http\Controllers\Request\AgendaController;
 use App\Http\Controllers\Request\AlertsController;
 use App\Http\Controllers\Request\AprobarRectoradoController;
+use App\Http\Controllers\Request\AuditRequestLogListController;
+use App\Http\Controllers\Request\AuditRequestLogShowController;
 use App\Http\Controllers\Request\AutorizarSecretariaController;
 use App\Http\Controllers\Request\ChecklistComponentsController;
 use App\Http\Controllers\Request\DashboardMetricsController;
@@ -64,8 +68,8 @@ use App\Http\Controllers\Workshop\MechanicWorkOrdersController;
 use App\Http\Controllers\Workshop\SupplyInventoryListController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/login', LoginController::class)->middleware('throttle:login');
 Route::middleware('throttle:10,1')->group(function () {
-    Route::post('/login', LoginController::class);
     Route::post('/register', RegisterController::class);
 });
 
@@ -74,7 +78,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/me', MeController::class);
 
     // Módulo Docentes / Solicitantes
-    Route::middleware('role:docente,solicitante,responsable_facultad')->group(function () {
+    Route::middleware('permission:solicitudes.crear')->group(function () {
         Route::post('/solicitudes', SolicitudStoreController::class);
         Route::post('/solicitudes/{id}/participantes', [ParticipantController::class, 'store']);
         Route::get('/estudiantes', [ParticipantController::class, 'searchStudents']);
@@ -95,68 +99,93 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/documentos/{id}/firmar', [InstitutionalDocumentController::class, 'sign']);
     Route::get('/documentos/{id}/verificar', [InstitutionalDocumentController::class, 'verify']);
     Route::get('/documentos/{id}/archivo', [InstitutionalDocumentController::class, 'download']);
+    Route::get('/documentos/{id}/constancia-firmas', [InstitutionalDocumentController::class, 'signatureCertificate']);
+    Route::get('/documentos/{id}/paquete-firmado', [InstitutionalDocumentController::class, 'signedPackage']);
+    Route::get('/documentos/{id}/vista-previa', [InstitutionalDocumentController::class, 'preview']);
 
-    // Módulo Secretaría y Jefatura de Transporte
-    Route::middleware('role:secretaria,jefe_transporte')->group(function () {
+    // Módulo Secretaría y Jefatura de Transporte (permisos según la matriz rol × permiso)
+    Route::middleware('permission:viajes.autorizar')->group(function () {
         Route::patch('/solicitudes/{id}/autorizar-secretaria', AutorizarSecretariaController::class);
+    });
+
+    Route::middleware('permission:hojas_ruta.gestionar')->group(function () {
         Route::post('/hojas-ruta', RouteSheetStoreController::class);
         Route::patch('/hojas-ruta/{id}/reasignar', ReassignRouteSheetController::class);
+    });
+
+    Route::middleware('permission:agenda.ver')->group(function () {
         Route::get('/agenda', AgendaController::class);
+    });
+
+    Route::middleware('permission:flota.gestionar')->group(function () {
         Route::post('/drivers', [FleetManageController::class, 'storeDriver']);
         Route::patch('/drivers/{id}', [FleetManageController::class, 'updateDriver']);
         Route::post('/vehicles', [FleetManageController::class, 'storeVehicle']);
         Route::patch('/vehicles/{id}', [FleetManageController::class, 'updateVehicle']);
         Route::patch('/vehicles/{id}/documentos', [FleetManageController::class, 'updateVehicleDocuments']);
-        Route::post('/estaciones-servicio', [ServiceStationManageController::class, 'store']);
-        Route::patch('/estaciones-servicio/{id}', [ServiceStationManageController::class, 'update']);
         Route::get('/vehicles', VehicleListController::class);
         Route::get('/drivers', DriverListController::class);
+    });
+
+    Route::middleware('permission:combustible.gestionar')->group(function () {
+        Route::post('/estaciones-servicio', [ServiceStationManageController::class, 'store']);
+        Route::patch('/estaciones-servicio/{id}', [ServiceStationManageController::class, 'update']);
+        Route::post('/ordenes-combustible', FuelOrderStoreController::class);
+        Route::patch('/ordenes-combustible/{codigo_orden}/despachar', FuelOrderDespacharController::class);
+        Route::get('/ordenes-combustible/{codigo_orden}', FuelOrderShowController::class);
+    });
+
+    Route::middleware('permission:compensaciones.gestionar')->group(function () {
         Route::get('/compensaciones/pendientes', DriverCompensationListController::class);
         Route::get('/compensaciones/{hoja_ruta_id}/calcular', DriverCompensationCalculateController::class);
         Route::post('/compensaciones/{hoja_ruta_id}/liquidar', DriverCompensationLiquidarController::class);
         Route::post('/compensaciones/{hoja_ruta_id}/aprobar', DriverCompensationAprobarController::class);
-        Route::post('/ordenes-combustible', FuelOrderStoreController::class);
-        Route::patch('/ordenes-combustible/{codigo_orden}/despachar', FuelOrderDespacharController::class);
-        Route::get('/ordenes-combustible/{codigo_orden}', FuelOrderShowController::class);
+    });
+
+    Route::middleware('permission:informes.flota')->group(function () {
         Route::get('/reportes/flota', [ReportsController::class, 'flota']);
     });
 
     // Autoridad Superior
-    Route::middleware('role:vicerrector,rector')->group(function () {
+    Route::middleware('permission:viajes.aprobar')->group(function () {
         Route::patch('/solicitudes/{id}/aprobar-rectorado', AprobarRectoradoController::class);
     });
 
     // Reportes compartidos
-    Route::middleware('role:secretaria,jefe_transporte,vicerrector,rector,responsable_facultad,docente,solicitante')->group(function () {
+    Route::middleware('permission:informes.ver')->group(function () {
         Route::get('/reportes/solicitudes', [ReportsController::class, 'solicitudes']);
         Route::get('/reportes/viajes', [ReportsController::class, 'viajes']);
+    });
+
+    Route::middleware('permission:informes.mensual')->group(function () {
         Route::get('/reportes/mensual', [ReportsController::class, 'mensual']);
     });
 
     // Módulo Estudiantes / Pasajeros
-    Route::middleware('role:estudiante,pasajero')->group(function () {
+    Route::middleware('permission:invitaciones.responder')->group(function () {
         Route::get('/mis-invitaciones', [ParticipantController::class, 'myInvitations']);
         Route::patch('/participantes/{id}/responder', [ParticipantController::class, 'respond']);
     });
 
     // Módulo Conductores
-    Route::middleware('role:conductor,chofer')->group(function () {
-        Route::patch('/hojas-ruta/{id}/responder', DriverRespondController::class);
+    Route::middleware('permission:conductor.operar')->group(function () {
+        Route::patch('/hojas-ruta/{id}/responder', DriverRespondController::class)->whereNumber('id');
         Route::get('/mi-vehiculo', MyVehicleController::class);
         Route::get('/mis-compensaciones', [DriverCompensationMineController::class, 'index']);
         Route::patch('/compensaciones/{id}/confirmar', [DriverCompensationMineController::class, 'confirm']);
         Route::post('/novedades', IssueLogStoreController::class);
     });
 
+    // Vales de combustible: sin permiso de rol; el controlador decide el alcance (todos o los del conductor)
+    Route::get('/mis-ordenes-combustible', DriverFuelOrdersController::class);
+
     // Viajes: el conductor ve los suyos; secretaría ve todos (para reasignación)
-    Route::middleware('role:conductor,chofer,secretaria,jefe_transporte')->group(function () {
-        // Secretaría sees every voucher here and issues new ones from the same screen.
-        Route::get('/mis-ordenes-combustible', DriverFuelOrdersController::class);
+    Route::middleware('permission:viajes.ver')->group(function () {
         Route::get('/mis-viajes', DriverTripsController::class);
     });
 
     // Módulo Taller y Mantenimiento
-    Route::middleware('role:mecanico,secretaria,jefe_transporte')->group(function () {
+    Route::middleware('permission:talleres.gestionar')->group(function () {
         Route::post('/actas-entrega', DeliveryReceptionActStoreController::class);
         Route::post('/actas-recepcion-llegada', DeliveryReceptionActArrivalController::class);
         Route::get('/inspecciones/pendientes', PendingRouteSheetsController::class);
@@ -169,7 +198,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/mecanicos', MechanicListController::class);
     });
 
-    Route::middleware('role:secretaria,jefe_transporte,conductor,chofer')->group(function () {
+    Route::middleware('permission:combustible.ver')->group(function () {
         Route::get('/estaciones-servicio', ServiceStationListController::class);
     });
 
@@ -190,30 +219,49 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/reportes/aceite', [ReportsController::class, 'aceite']);
     Route::get('/reportes/novedades', [ReportsController::class, 'novedades']);
 
-    // Módulo de Administración Global de Recursos (CRUDs Maestros)
-    Route::middleware('role:secretaria')->group(function () {
+    // Módulo de Administración Global de Recursos (CRUDs Maestros, por permisos de la matriz rol × permiso)
+    Route::middleware('permission:informes.kpis')->group(function () {
         Route::get('/reportes/kpis', AdminKpiController::class);
         Route::get('/reportes/facultades', AdminFacultyReportController::class);
+    });
+
+    Route::middleware('permission:tarifas.gestionar')->group(function () {
         Route::get('/tarifas', RateConfigurationListController::class);
         Route::post('/tarifas', RateConfigurationStoreController::class);
         Route::put('/tarifas/{id}', RateConfigurationUpdateController::class);
-        Route::patch('/estaciones-servicio/{id}/toggle', ServiceStationToggleController::class);
-        Route::get('/logs-sistema', SystemLogListController::class);
 
-        Route::apiResource('admin/usuarios', AdminUserController::class);
-        Route::get('admin/roles', AdminRoleController::class);
-        Route::apiResource('admin/vehiculos', AdminVehicleController::class);
-        Route::apiResource('admin/choferes', AdminDriverController::class);
+        // CRUD Gestión de Tarifas Institucionales
+        Route::get('admin/tarifas', RateConfigurationListController::class);
+        Route::post('admin/tarifas', RateConfigurationStoreController::class);
+        Route::put('admin/tarifas/{id}', RateConfigurationUpdateController::class);
+    });
+
+    Route::middleware('permission:combustible.gestionar')->group(function () {
+        Route::patch('/estaciones-servicio/{id}/toggle', ServiceStationToggleController::class);
 
         // CRUD Convenios de Estaciones de Servicio
         Route::get('admin/estaciones', [AdminServiceStationController::class, 'index']);
         Route::post('admin/estaciones', [AdminServiceStationController::class, 'store']);
         Route::put('admin/estaciones/{id}', [AdminServiceStationController::class, 'update']);
         Route::patch('admin/estaciones/{id}/toggle-convenio', [AdminServiceStationController::class, 'toggleConvenio']);
+    });
 
-        // CRUD Gestión de Tarifas Institucionales
-        Route::get('admin/tarifas', RateConfigurationListController::class);
-        Route::post('admin/tarifas', RateConfigurationStoreController::class);
-        Route::put('admin/tarifas/{id}', RateConfigurationUpdateController::class);
+    Route::middleware('permission:auditoria.ver')->group(function () {
+        Route::get('/logs-sistema', SystemLogListController::class);
+        Route::get('/auditoria/peticiones', AuditRequestLogListController::class);
+        Route::get('/auditoria/peticiones/{id}', AuditRequestLogShowController::class)->whereNumber('id');
+    });
+
+    Route::middleware('permission:flota.gestionar')->group(function () {
+        Route::apiResource('admin/vehiculos', AdminVehicleController::class)->except('show');
+        Route::apiResource('admin/choferes', AdminDriverController::class)->except('show');
+    });
+
+    // Administración de usuarios y roles (exclusivo del administrador)
+    Route::middleware('role:administrador')->group(function () {
+        Route::apiResource('admin/usuarios', AdminUserController::class);
+        Route::get('admin/roles', AdminRoleController::class);
+        Route::get('admin/permisos', AdminPermissionController::class);
+        Route::put('admin/roles/{id}/permisos', [AdminRolePermissionController::class, 'update'])->whereNumber('id');
     });
 });

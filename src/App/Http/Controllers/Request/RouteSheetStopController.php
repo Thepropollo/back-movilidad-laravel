@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
-use Domain\Requests\Actions\CreateRouteSheetStopAction;
 use Domain\Auth\Models\Driver;
+use Domain\Requests\Actions\CreateRouteSheetStopAction;
 use Domain\Requests\Models\RouteSheet;
 use Illuminate\Http\Request;
 
@@ -41,7 +41,7 @@ class RouteSheetStopController extends Controller
     private function authorizeSheet(Request $request, RouteSheet $sheet, bool $write = false): void
     {
         $user = $request->user();
-        if (! $write && $user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if (! $write && $user->hasPermission('hojas_ruta.gestionar')) {
             return;
         }
 

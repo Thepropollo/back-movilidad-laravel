@@ -43,10 +43,14 @@ class DatabaseSeeder extends Seeder
             ['name' => 'secretaria', 'description' => 'Secretaría / Administrativo — eje central operativo.'],
             ['name' => 'conductor', 'description' => 'Conductor de vehículos institucionales.'],
             ['name' => 'mecanico', 'description' => 'Encargado de mantenimiento y patio.'],
+            ['name' => 'electricista', 'description' => 'Encargado de sistema eléctrico de vehículos.'],
+            ['name' => 'analista_transporte', 'description' => 'Analista de transporte: firma la orden de revisión mecánica.'],
+            ['name' => 'supervisor_transporte', 'description' => 'Supervisor/a de sección transporte: firma la orden de revisión mecánica.'],
             ['name' => 'docente', 'description' => 'Docente / tutor que solicita movilizaciones.'],
             ['name' => 'responsable_facultad', 'description' => 'Autoridad de facultad que supervisa solicitudes de su unidad.'],
             ['name' => 'vicerrector', 'description' => 'Aprueba viajes externos tras autorización de secretaría.'],
             ['name' => 'estudiante', 'description' => 'Estudiante participante en viajes académicos.'],
+            ['name' => 'administrador', 'description' => 'Administrador del sistema: gestiona usuarios, roles y bloqueo de cuentas.'],
             // Aliases legacy (compatibilidad)
             ['name' => 'solicitante', 'description' => 'Alias legacy de docente.'],
             ['name' => 'rector', 'description' => 'Alias legacy de vicerrector.'],
@@ -61,6 +65,8 @@ class DatabaseSeeder extends Seeder
                 ['description' => $role['description']]
             );
         }
+
+        $this->call(PermissionSeeder::class);
 
         $attach = static function (User $user, array $roleNames): void {
             $user->syncRoleNames($roleNames, $roleNames[0] ?? null);
@@ -98,6 +104,20 @@ class DatabaseSeeder extends Seeder
             ]
         );
         $attach($secretaria, ['secretaria']);
+
+        $administradorRole = Role::where('name', 'administrador')->first();
+        $administrador = User::firstOrCreate(
+            ['email' => 'admin@uleam.edu.ec'],
+            [
+                'national_id' => '1399000201',
+                'first_name' => 'Administrador',
+                'last_name' => 'Sistema (Administrador)',
+                'password' => Hash::make('password'),
+                'faculty_institution' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD',
+                'role_id' => $administradorRole?->id,
+            ]
+        );
+        $attach($administrador, ['administrador']);
 
         $legacySec = User::where('email', 'jefe@test.com')->first();
         if ($legacySec) {
@@ -155,7 +175,7 @@ class DatabaseSeeder extends Seeder
             [
                 'license_type' => 'E',
                 'current_points' => 30,
-                'expiration_date' => Carbon::now()->addYears(5)->toDateString(),
+                'expiration_date' => self::ahora()->addYears(5)->toDateString(),
             ]
         );
 
@@ -197,7 +217,7 @@ class DatabaseSeeder extends Seeder
             [
                 'license_type' => 'E',
                 'current_points' => 30,
-                'expiration_date' => Carbon::now()->addYears(5)->toDateString(),
+                'expiration_date' => self::ahora()->addYears(5)->toDateString(),
             ]
         );
 
@@ -239,7 +259,7 @@ class DatabaseSeeder extends Seeder
             [
                 'license_type' => 'C',
                 'current_points' => 15,
-                'expiration_date' => Carbon::now()->subDays(5)->toDateString(), // Expirada
+                'expiration_date' => self::ahora()->subDays(5)->toDateString(), // Expirada
             ]
         );
 
@@ -307,18 +327,18 @@ class DatabaseSeeder extends Seeder
         // Documentación de ejemplo para consultar la vigencia de la flota.
         $documentDates = [
             'MBA-1234' => [
-                'permiso_circulacion' => [Carbon::now()->subYear(), Carbon::now()->addYear()],
-                'revision_tecnica' => [Carbon::now()->subMonths(6), Carbon::now()->addMonths(6)],
-                'matricula' => [Carbon::now()->subMonths(4), Carbon::now()->addMonths(8)],
+                'permiso_circulacion' => [self::ahora()->subYear(), self::ahora()->addYear()],
+                'revision_tecnica' => [self::ahora()->subMonths(6), self::ahora()->addMonths(6)],
+                'matricula' => [self::ahora()->subMonths(4), self::ahora()->addMonths(8)],
             ],
             'MBA-5678' => [
-                'permiso_circulacion' => [Carbon::now()->subYear(), Carbon::now()->subDays(3)],
-                'revision_tecnica' => [Carbon::now()->subYear(), Carbon::now()->addDays(15)],
-                'matricula' => [Carbon::now()->subMonths(5), Carbon::now()->addMonths(7)],
+                'permiso_circulacion' => [self::ahora()->subYear(), self::ahora()->subDays(3)],
+                'revision_tecnica' => [self::ahora()->subYear(), self::ahora()->addDays(15)],
+                'matricula' => [self::ahora()->subMonths(5), self::ahora()->addMonths(7)],
             ],
             'MBA-9012' => [
-                'permiso_circulacion' => [Carbon::now()->subYear(), Carbon::now()->addMonths(4)],
-                'revision_tecnica' => [Carbon::now()->subYear(), Carbon::now()->subDays(10)],
+                'permiso_circulacion' => [self::ahora()->subYear(), self::ahora()->addMonths(4)],
+                'revision_tecnica' => [self::ahora()->subYear(), self::ahora()->subDays(10)],
             ],
         ];
 
@@ -422,8 +442,9 @@ class DatabaseSeeder extends Seeder
                     'requester_id' => $requester->id,
                     'mobilization_type' => 'externa',
                     'origin' => 'MANTA',
-                    'departure_date' => Carbon::now()->addDay()->toDateString(),
-                    'return_date' => Carbon::now()->addDays(4)->toDateString(),
+                    'departure_date' => self::ahora()->addDay()->toDateString(),
+                    'created_at' => self::ahora()->subDays(2),
+                    'return_date' => self::ahora()->addDays(4)->toDateString(),
                     'estimated_days' => 3,
                     'projected_cost' => 240.00,
                     'status' => 'aprobada',
@@ -516,9 +537,9 @@ class DatabaseSeeder extends Seeder
             );
 
             // Sembrar asistencias del conductor (Luis Alberto) para cálculo de horas extras
-            $today = Carbon::today();
-            $yesterday = Carbon::yesterday();
-            $twoDaysAgo = Carbon::today()->subDays(2);
+            $today = self::ahora()->startOfDay();
+            $yesterday = self::ahora()->subDay()->startOfDay();
+            $twoDaysAgo = self::ahora()->startOfDay()->subDays(2);
 
             $datesToSeed = [$twoDaysAgo, $yesterday, $today];
             foreach ($datesToSeed as $d) {
@@ -540,6 +561,7 @@ class DatabaseSeeder extends Seeder
                     'mobilization_type' => 'externa',
                     'origin' => 'MANTA',
                     'departure_date' => $twoDaysAgo->toDateString(),
+                    'created_at' => $twoDaysAgo->copy()->subDays(4),
                     'return_date' => $today->toDateString(),
                     'estimated_days' => 3,
                     'projected_cost' => 160.00,
@@ -556,6 +578,7 @@ class DatabaseSeeder extends Seeder
                     'transport_chief_id' => $jefe->id,
                     'initial_mileage' => 45000,
                     'final_mileage' => 45400,
+                    'created_at' => $twoDaysAgo->copy()->subDays(3),
                     'trip_status' => 'pendiente_feedback',
                     'driver_response' => 'aceptado',
                 ]
@@ -602,7 +625,7 @@ class DatabaseSeeder extends Seeder
                     'affected_table' => 'mobilization_requests',
                     'record_id' => $req->id,
                     'ip_address' => '192.168.10.15',
-                    'created_at' => Carbon::now()->subDays(3),
+                    'created_at' => self::ahora()->subDays(3),
                 ]
             );
 
@@ -613,7 +636,7 @@ class DatabaseSeeder extends Seeder
                     'affected_table' => 'route_sheets',
                     'record_id' => $sheet1->id,
                     'ip_address' => '192.168.10.50',
-                    'created_at' => Carbon::now()->subDays(2),
+                    'created_at' => self::ahora()->subDays(2),
                 ]
             );
 
@@ -624,7 +647,7 @@ class DatabaseSeeder extends Seeder
                     'affected_table' => 'fuel_orders',
                     'record_id' => 1,
                     'ip_address' => '192.168.10.50',
-                    'created_at' => Carbon::now()->subDays(2),
+                    'created_at' => self::ahora()->subDays(2),
                 ]
             );
 
@@ -653,6 +676,51 @@ class DatabaseSeeder extends Seeder
 
         $this->seedExtraAccounts();
         $this->call(OctoberOperationalSeeder::class);
+        $this->completarDatosInstitucionales();
+        $this->call(WorkflowCoverageSeeder::class);
+    }
+
+    /**
+     * Fecha de referencia de los datos demo: fija (no depende de la hora de ejecución ni de la zona UTC del servidor).
+     */
+    public static function ahora(): Carbon
+    {
+        return Carbon::parse('2026-12-08 12:00:00');
+    }
+
+    /**
+     * Datos demo obligatorios para documentos e informes: matrícula, cargo y número de comunicación.
+     */
+    private function completarDatosInstitucionales(): void
+    {
+        $matriculas = [
+            'MBA-1234' => 'MT-2026-001',
+            'MBA-5678' => 'MT-2026-002',
+            'MBA-2468' => 'MT-2026-003',
+            'MBA-9012' => 'MT-2026-004',
+        ];
+        foreach ($matriculas as $placa => $matricula) {
+            Vehicle::where('plate', $placa)->whereNull('registration_number')->update(['registration_number' => $matricula]);
+        }
+        Vehicle::whereNull('registration_number')->orderBy('id')->get()->each(
+            fn (Vehicle $vehicle) => $vehicle->update(['registration_number' => 'MT-2026-'.str_pad((string) $vehicle->id, 3, '0', STR_PAD_LEFT)])
+        );
+
+        $cargos = [
+            'administrador' => 'Administrador del sistema',
+            'secretaria' => 'Analista de Transporte',
+            'conductor' => 'Conductor institucional',
+            'mecanico' => 'Mecánico de flota',
+            'docente' => 'Docente',
+            'vicerrector' => 'Vicerrector',
+        ];
+        User::whereNull('job_title')->with('role')->get()->each(
+            fn (User $user) => $user->update(['job_title' => $cargos[$user->role?->name] ?? 'Usuario institucional'])
+        );
+
+        MobilizationRequest::whereNull('communication_number')->orderBy('id')->get()->each(
+            fn (MobilizationRequest $request) => \Domain\Requests\Support\CommunicationNumber::assignIfBlank($request)
+        );
     }
 
     /**
@@ -673,6 +741,9 @@ class DatabaseSeeder extends Seeder
             ['email' => 'conductor3@uleam.edu.ec', 'national_id' => '1399000108', 'first_name' => 'Rosa Isabel', 'last_name' => 'Chávez (Conductora)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['conductor'], 'driver' => true],
             ['email' => 'mecanico2@uleam.edu.ec', 'national_id' => '1399000109', 'first_name' => 'Jorge Luis', 'last_name' => 'Pincay (Mecánico)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['mecanico']],
             ['email' => 'mecanico3@uleam.edu.ec', 'national_id' => '1399000110', 'first_name' => 'Diana Carolina', 'last_name' => 'Mero (Mecánica)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['mecanico']],
+            ['email' => 'electricista@uleam.edu.ec', 'national_id' => '1399000115', 'first_name' => 'Electricista', 'last_name' => '(Demo)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['electricista']],
+            ['email' => 'analista@uleam.edu.ec', 'national_id' => '1399000116', 'first_name' => 'Analista', 'last_name' => '(Demo)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['analista_transporte']],
+            ['email' => 'supervisor@uleam.edu.ec', 'national_id' => '1399000117', 'first_name' => 'Supervisor', 'last_name' => '(Demo)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['supervisor_transporte']],
             ['email' => 'facultad2@uleam.edu.ec', 'national_id' => '1399000111', 'first_name' => 'Elena Patricia', 'last_name' => 'Moreira (Facultad)', 'faculty' => 'FACULTAD DE CIENCIAS DE LA EDUCACIÓN', 'roles' => ['responsable_facultad', 'docente']],
             ['email' => 'facultad3@uleam.edu.ec', 'national_id' => '1399000112', 'first_name' => 'Roberto Daniel', 'last_name' => 'Cedeño (Facultad)', 'faculty' => 'FACULTAD DE INGENIERÍA', 'roles' => ['responsable_facultad', 'docente']],
             ['email' => 'estudiante2@uleam.edu.ec', 'national_id' => '1399000113', 'first_name' => 'Andrea Sofía', 'last_name' => 'Loor (Estudiante)', 'faculty' => 'FACULTAD DE CIENCIAS DE LA EDUCACIÓN', 'roles' => ['estudiante']],
@@ -707,7 +778,7 @@ class DatabaseSeeder extends Seeder
                     [
                         'license_type' => 'E',
                         'current_points' => 30,
-                        'expiration_date' => Carbon::now()->addYears(4)->toDateString(),
+                        'expiration_date' => self::ahora()->addYears(4)->toDateString(),
                     ]
                 );
             }

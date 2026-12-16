@@ -17,7 +17,7 @@ class DriverFuelOrdersController extends Controller
         }
 
         // Si es el Jefe de Transporte, devolvemos todos los vales
-        if ($user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if ($user->hasPermission('combustible.gestionar')) {
             $fuelOrders = FuelOrder::with([
                 'routeSheet.vehicle',
                 'routeSheet.driver.user',

@@ -19,7 +19,7 @@ class RouteMapController extends Controller
         ])->findOrFail($id);
 
         if (! $this->canViewSheet($request->user(), $sheet)) {
-            return response()->json(['message' => 'Acceso denegado.'], 403);
+            return $this->permissionDenied();
         }
 
         return response()->json([
@@ -63,20 +63,20 @@ class RouteMapController extends Controller
         $query = RouteSheet::with(['request', 'vehicle', 'driver.user', 'stops'])
             ->orderByDesc('id');
 
-        if ($user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector'])) {
+        if ($user->hasPermission(['hojas_ruta.gestionar', 'viajes.aprobar'])) {
             // visión global
-        } elseif ($user->hasRole(['conductor', 'chofer'])) {
+        } elseif ($user->hasPermission('conductor.operar')) {
             $driver = Driver::where('user_id', $user->id)->first();
             if (! $driver) {
                 return response()->json([]);
             }
             $query->where('driver_id', $driver->id);
-        } elseif ($user->hasRole(['docente', 'solicitante']) && ! $user->hasRole(['responsable_facultad'])) {
+        } elseif ($user->hasPermission('solicitudes.crear') && ! $user->hasPermission('solicitudes.ver_facultad')) {
             $query->whereHas('request', fn ($q) => $q->where('requester_id', $user->id));
-        } elseif ($user->hasRole(['responsable_facultad'])) {
+        } elseif ($user->hasPermission('solicitudes.ver_facultad')) {
             $faculty = $user->faculty_institution;
             $query->whereHas('request.requester', fn ($q) => $q->where('faculty_institution', $faculty));
-        } elseif ($user->hasRole(['estudiante', 'pasajero'])) {
+        } elseif ($user->hasPermission('invitaciones.responder')) {
             $query->whereHas('request.passengers', fn ($q) => $q->where('user_id', $user->id));
         } else {
             return response()->json([]);
@@ -107,7 +107,7 @@ class RouteMapController extends Controller
             return false;
         }
 
-        if ($user->hasRole(['secretaria', 'jefe_transporte', 'vicerrector', 'rector'])) {
+        if ($user->hasPermission(['hojas_ruta.gestionar', 'viajes.aprobar'])) {
             return true;
         }
 
@@ -123,7 +123,7 @@ class RouteMapController extends Controller
             return true;
         }
 
-        if ($user->hasRole(['responsable_facultad'])) {
+        if ($user->hasPermission('solicitudes.ver_facultad')) {
             return $sheet->request?->requester?->faculty_institution === $user->faculty_institution;
         }
 

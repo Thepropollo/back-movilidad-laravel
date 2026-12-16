@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | LibreOffice (conversión de formatos oficiales .xlsx/.docx a PDF)
+    |--------------------------------------------------------------------------
+    */
+    'libreoffice' => [
+        'binary' => env('LIBREOFFICE_BIN', 'soffice'),
+        'timeout' => (int) env('LIBREOFFICE_TIMEOUT', 120),
+    ],
 ];

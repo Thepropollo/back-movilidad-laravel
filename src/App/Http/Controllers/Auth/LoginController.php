@@ -44,7 +44,7 @@ class LoginController extends Controller
         } catch (ValidationException $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Las credenciales proporcionadas son incorrectas.',
+                'message' => $e->errors()['email'][0] ?? 'Las credenciales proporcionadas son incorrectas.',
             ], 401);
         }
     }

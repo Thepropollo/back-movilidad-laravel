@@ -50,6 +50,8 @@ class ReassignRouteSheetAction
             if (! $request?->departure_date || ! $request?->return_date) {
                 throw ValidationException::withMessages(['request_id' => ['La solicitud no tiene un horario válido.']]);
             }
+            $vehicle->ensureCanCarry((int) $request->occupant_count);
+
             $start = CarbonImmutable::parse($request->departure_date->toDateString().' '.$request->departure_time);
             $end = CarbonImmutable::parse($request->return_date->toDateString().' '.$request->return_time);
             if ($end->lessThanOrEqualTo($start)) {

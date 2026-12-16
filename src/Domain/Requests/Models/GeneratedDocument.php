@@ -52,9 +52,7 @@ class GeneratedDocument extends Model
      */
     public const SIGNATURE_SLOTS = [
         'orden_movilizacion' => [
-            'solicitante' => ['label' => 'Solicitante', 'roles' => ['docente', 'solicitante', 'responsable_facultad']],
-            'secretaria' => ['label' => 'Secretaría / Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
-            'autoridad' => ['label' => 'Autoridad', 'roles' => ['vicerrector', 'rector', 'secretaria', 'jefe_transporte']],
+            'autoridad' =>['label' => 'Autoridad', 'roles' => ['vicerrector', 'rector', 'secretaria', 'jefe_transporte']],
         ],
         'hoja_ruta' => [
             'conductor' => ['label' => 'Chofer', 'roles' => ['conductor', 'chofer']],
@@ -64,28 +62,26 @@ class GeneratedDocument extends Model
         'acta_entrega' => [
             'mecanico' => ['label' => 'Entregado por', 'roles' => ['mecanico']],
             'conductor' => ['label' => 'Recibido por', 'roles' => ['conductor', 'chofer']],
-            'secretaria' => ['label' => 'Supervisor de patio', 'roles' => ['secretaria', 'jefe_transporte']],
+            'secretaria' => ['label' => 'Secretaría / Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
         ],
         'orden_taller' => [
-            'secretaria' => ['label' => 'Supervisor', 'roles' => ['secretaria', 'jefe_transporte']],
+            'secretaria' => ['label' => 'Supervisor/a sección transporte', 'roles' => ['supervisor_transporte']],
             'mecanico' => ['label' => 'Mecánico', 'roles' => ['mecanico']],
+            'electricista' => ['label' => 'Electricista', 'roles' => ['electricista']],
+            'analista' => ['label' => 'Analista de transporte', 'roles' => ['analista_transporte']],
         ],
         'libro_novedades' => [
             'mecanico' => ['label' => 'Mecánico responsable', 'roles' => ['mecanico']],
             'conductor' => ['label' => 'Custodio', 'roles' => ['conductor', 'chofer']],
-            'secretaria' => ['label' => 'Analista de Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
+            'secretaria' => ['label' => 'Analista de Transporte', 'roles' => ['analista_transporte']],
         ],
         'provision_lubricantes' => [
             'mecanico' => ['label' => 'Mecánico responsable', 'roles' => ['mecanico']],
-            'secretaria' => ['label' => 'Custodio / Secretaría', 'roles' => ['secretaria', 'jefe_transporte']],
+            'conductor' => ['label' => 'Conductor o custodio', 'roles' => ['conductor', 'chofer']],
         ],
         'informe_mensual' => [
             'secretaria' => ['label' => 'Elaborado / Revisado', 'roles' => ['secretaria', 'jefe_transporte']],
             'autoridad' => ['label' => 'Aprobado por', 'roles' => ['vicerrector', 'rector']],
-        ],
-        'control_aceite' => [
-            'mecanico' => ['label' => 'Mecánico', 'roles' => ['mecanico']],
-            'secretaria' => ['label' => 'Secretaría de Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
         ],
     ];
 

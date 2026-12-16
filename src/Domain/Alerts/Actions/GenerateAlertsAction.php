@@ -394,7 +394,7 @@ class GenerateAlertsAction
 
     private function followRoute(MobilizationRequest $request): string
     {
-        $path = $request->requester?->hasRole(['responsable_facultad'])
+        $path = $request->requester?->hasPermission('solicitudes.ver_facultad')
             ? '/app/facultad/seguimiento'
             : '/app/docente/flujo';
 

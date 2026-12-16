@@ -16,7 +16,7 @@ class DriverTripsController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        if ($user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if ($user->hasPermission('hojas_ruta.gestionar')) {
             $trips = RouteSheet::with(['request.requester', 'vehicle', 'driver.user'])
                 ->orderByDesc('id')
                 ->get();

@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Request;
 
 use App\Http\Controllers\Controller;
 use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Requests\Actions\GenerateSignatureCertificateAction;
+use Domain\Requests\Actions\GenerateSignedPackageAction;
 use Domain\Requests\Actions\SignInstitutionalDocumentAction;
 use Domain\Requests\Models\DeliveryReceptionAct;
 use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\MobilizationRequest;
+use Domain\Requests\Support\OfficeConverter;
 use Domain\Requests\Support\DigitalSignatureService;
 use Domain\Requests\Support\RequestWorkflow;
 use Domain\Workshop\Models\IssueLog;
@@ -16,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class InstitutionalDocumentController extends Controller
 {
@@ -42,7 +46,7 @@ class InstitutionalDocumentController extends Controller
             $query->where('document_type', $request->query('type'));
         }
 
-        if (! $user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if (! $user->hasPermission('hojas_ruta.gestionar')) {
             $query->where(function ($q) use ($user) {
                 $q->where('generated_by', $user->id);
                 if ($user->hasRole(['docente', 'solicitante'])) {
@@ -212,9 +216,7 @@ class InstitutionalDocumentController extends Controller
             : false;
 
         $results = $document->signatures->map(function ($row) use ($service) {
-            $valid = $row->signed_payload && $row->crypto_signature
-                ? $service->verify($row->signed_payload, $row->crypto_signature)
-                : false;
+            $valid = $row->isValid($service);
 
             return [
                 'slot' => $row->slot,
@@ -238,6 +240,7 @@ class InstitutionalDocumentController extends Controller
     {
         $document = GeneratedDocument::findOrFail($id);
         $this->assertCanDownload($request->user(), $document);
+        $document = $this->generateAction->refreshUnsigned($document);
 
         if (! Storage::disk()->exists($document->file_path)) {
             abort(404, 'Archivo no encontrado.');
@@ -255,17 +258,95 @@ class InstitutionalDocumentController extends Controller
         );
     }
 
+    public function signatureCertificate(Request $request, int $id, GenerateSignatureCertificateAction $action): Response
+    {
+        $document = GeneratedDocument::with('signatures.user')->findOrFail($id);
+        $this->assertCanDownload($request->user(), $document);
+
+        if ($document->signatures->isEmpty()) {
+            return response()->json(['message' => 'El documento aún no tiene firmas. No hay constancia que emitir.'], 422);
+        }
+
+        return response($action->execute($document), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="constancia-firmas-'.$document->id.'.pdf"',
+        ]);
+    }
+
+    public function signedPackage(Request $request, int $id, GenerateSignedPackageAction $action): Response
+    {
+        $document = GeneratedDocument::with('signatures.user')->findOrFail($id);
+        $this->assertCanDownload($request->user(), $document);
+
+        if ($document->signatures->isEmpty()) {
+            return response()->json(['message' => 'El documento aún no tiene firmas. No hay constancia que emitir.'], 422);
+        }
+
+        try {
+            $bytes = $action->execute($document);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $code = preg_replace('/[^A-Za-z0-9._-]+/', '-', $document->code());
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$code.'-firmado-'.$document->id.'.pdf"',
+        ]);
+    }
+
+    /**
+     * Vista previa en el navegador: PDF tal cual; DOCX/XLSX convertidos a PDF con LibreOffice.
+     */
+    public function preview(Request $request, int $id): Response
+    {
+        $document = GeneratedDocument::findOrFail($id);
+        $this->assertCanDownload($request->user(), $document);
+        $document = $this->generateAction->refreshUnsigned($document);
+
+        if (! Storage::disk()->exists($document->file_path)) {
+            abort(404, 'Archivo no encontrado.');
+        }
+
+        $binary = Storage::disk()->get($document->file_path);
+        if (in_array($document->mime_type, ['image/jpeg', 'image/png'], true)) {
+            $name = str_replace(['"', "\r", "\n"], '', (string) $document->original_filename);
+
+            return response($binary, 200, [
+                'Content-Type' => $document->mime_type,
+                'Content-Disposition' => 'inline; filename="'.$name.'"',
+            ]);
+        }
+
+        if ($document->mime_type !== 'application/pdf') {
+            $extension = strtolower(pathinfo((string) $document->original_filename, PATHINFO_EXTENSION));
+            try {
+                $binary = app(OfficeConverter::class)->toPdf($binary, $extension);
+            } catch (\RuntimeException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+        }
+
+        $filename = pathinfo(str_replace(['"', "\r", "\n"], '', (string) $document->original_filename), PATHINFO_FILENAME).'.pdf';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        ]);
+    }
+
     private function assertCanGenerate($user, string $type, ?int $requestId, ?int $workOrderId, ?int $issueLogId): void
     {
-        if ($user->hasRole(['secretaria', 'jefe_transporte'])) {
+        if ($user->hasPermission('hojas_ruta.gestionar')) {
             return;
         }
 
         $allowed = match ($type) {
-            'orden_movilizacion', 'hoja_ruta' => $user->hasRole(['docente', 'solicitante', 'responsable_facultad', 'vicerrector', 'rector', 'conductor', 'chofer', 'estudiante', 'pasajero']),
-            'acta_entrega', 'orden_taller', 'provision_lubricantes', 'control_aceite' => $user->hasRole(['mecanico']),
-            'libro_novedades' => $user->hasRole(['mecanico', 'conductor', 'chofer']),
-            'informe_mensual' => $user->hasRole(['vicerrector', 'rector']),
+            'orden_movilizacion', 'hoja_ruta' => $user->hasPermission(['solicitudes.crear', 'viajes.aprobar', 'conductor.operar', 'invitaciones.responder']),
+            'acta_entrega', 'orden_taller', 'provision_lubricantes', 'control_aceite' => $user->hasPermission('talleres.gestionar'),
+            'libro_novedades' => $user->hasPermission(['talleres.gestionar', 'conductor.operar']),
+            'informe_mensual' => $user->hasPermission('informes.mensual_oficial'),
             default => false,
         };
 
@@ -276,14 +357,14 @@ class InstitutionalDocumentController extends Controller
         if ($requestId) {
             $requestModel = MobilizationRequest::with(['requester', 'routeSheet.driver', 'passengers'])->findOrFail($requestId);
             $mechanicAct = $type === 'acta_entrega'
-                && $user->hasRole('mecanico')
+                && $user->hasPermission('talleres.gestionar')
                 && DeliveryReceptionAct::query()
                     ->where('mechanic_or_guard_id', $user->id)
                     ->whereHas('routeSheet', fn ($q) => $q->where('request_id', $requestId))
                     ->exists();
             $owns = $requestModel->requester_id === $user->id
-                || ($user->hasRole(['responsable_facultad']) && optional($requestModel->requester)->faculty_institution === $user->faculty_institution)
-                || ($user->hasRole(['vicerrector', 'rector']) && $requestModel->mobilization_type === 'externa')
+                || ($user->hasPermission('solicitudes.ver_facultad') && optional($requestModel->requester)->faculty_institution === $user->faculty_institution)
+                || ($user->hasPermission('viajes.aprobar') && $requestModel->mobilization_type === 'externa')
                 || optional($requestModel->routeSheet?->driver)->user_id === $user->id
                 || $requestModel->passengers->contains('user_id', $user->id)
                 || $mechanicAct;
@@ -292,21 +373,21 @@ class InstitutionalDocumentController extends Controller
             }
         }
 
-        if ($workOrderId && $user->hasRole(['mecanico']) && ! $user->hasRole(['secretaria'])) {
+        if ($workOrderId && $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $workOrder = WorkshopWorkOrder::findOrFail($workOrderId);
             if ((int) $workOrder->responsible_mechanic_id !== (int) $user->id) {
                 throw ValidationException::withMessages(['work_order_id' => ['La orden no está asignada a este mecánico.']]);
             }
         }
 
-        if ($issueLogId && $user->hasRole(['conductor', 'chofer']) && ! $user->hasRole(['secretaria', 'mecanico'])) {
+        if ($issueLogId && $user->hasPermission('conductor.operar') && ! $user->hasPermission(['hojas_ruta.gestionar', 'talleres.gestionar'])) {
             $issue = IssueLog::findOrFail($issueLogId);
             if ((int) $issue->reporting_driver_id !== (int) $user->id) {
                 throw ValidationException::withMessages(['issue_log_id' => ['Solo puede emitir su propia novedad.']]);
             }
         }
 
-        if ($issueLogId && $user->hasRole(['mecanico']) && ! $user->hasRole(['secretaria'])) {
+        if ($issueLogId && $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $assigned = WorkshopWorkOrder::query()
                 ->where('issue_log_id', $issueLogId)
                 ->where('responsible_mechanic_id', $user->id)
@@ -340,6 +421,12 @@ class InstitutionalDocumentController extends Controller
     private function present(GeneratedDocument $document, $user): array
     {
         $document->loadMissing(['author', 'signatures.user']);
+        try {
+            $this->assertCanDownload($user, $document);
+            $canDownload = true;
+        } catch (HttpException) {
+            $canDownload = false;
+        }
         $signed = $document->signatures->keyBy('slot');
         $service = app(DigitalSignatureService::class);
         $signatureSlots = [];
@@ -351,10 +438,8 @@ class InstitutionalDocumentController extends Controller
                 'signed' => (bool) $row,
                 'signer' => $row ? trim(($row->user?->first_name.' '.$row->user?->last_name) ?: '') : null,
                 'signed_at' => optional($row?->signed_at)?->toIso8601String(),
-                'can_sign' => ! $row && $user->hasRole($meta['roles']),
-                'valid' => $row && $row->signed_payload && $row->crypto_signature
-                    ? $service->verify($row->signed_payload, $row->crypto_signature)
-                    : null,
+                'can_sign' => $canDownload && ! $row && $user->hasRole($meta['roles']),
+                'valid' => $row ? $row->isValid($service) : null,
                 'fingerprint' => $row?->key_fingerprint,
             ];
         }
@@ -379,6 +464,7 @@ class InstitutionalDocumentController extends Controller
                 'last_name' => $document->author->last_name,
             ] : null,
             'signature_slots' => $signatureSlots,
+            'can_download' => $canDownload,
         ];
     }
 

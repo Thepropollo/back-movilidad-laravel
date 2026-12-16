@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\PermissionSeeder;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,6 +12,17 @@ use Tests\TestCase;
 class AdminRouteRoleAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // La autorización de admin/usuarios y admin/roles se resuelve por la matriz rol × permiso.
+        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'] as $name) {
+            Role::query()->firstOrCreate(['name' => $name], ['description' => 'Test role']);
+        }
+        $this->seed(PermissionSeeder::class);
+    }
 
     public function test_admin_user_route_checks_each_role_and_multi_role_union_over_http(): void
     {
@@ -23,7 +35,8 @@ class AdminRouteRoleAccessTest extends TestCase
             'conductor' => 403,
             'mecanico' => 403,
             'estudiante' => 403,
-            'secretaria' => 200,
+            'secretaria' => 403,
+            'administrador' => 200,
         ] as $role => $expectedStatus) {
             Sanctum::actingAs($this->makeUser([$role]));
 
@@ -33,7 +46,7 @@ class AdminRouteRoleAccessTest extends TestCase
         Sanctum::actingAs($this->makeUser(['docente', 'responsable_facultad']));
         $this->getJson('/api/admin/usuarios')->assertForbidden();
 
-        Sanctum::actingAs($this->makeUser(['docente', 'secretaria']));
+        Sanctum::actingAs($this->makeUser(['docente', 'administrador']));
         $this->getJson('/api/admin/usuarios')->assertOk();
     }
 
