@@ -11,6 +11,7 @@ use Domain\Requests\Models\RouteSheet;
 use Domain\Requests\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
+use Domain\Workshop\Models\WorkshopWorkOrder;
 
 class GenerateAlertsAction
 {
@@ -312,6 +313,51 @@ class GenerateAlertsAction
                 audience: 'estudiante',
                 userId: $invite->user_id,
                 detail: $this->requestDetail($invite->request, 'Confirmar o rechazar participación'),
+            );
+        }
+
+        foreach (WorkshopWorkOrder::with('vehicle')->whereNull('exit_date')->get() as $order) {
+            $this->upsert(
+                key: 'ot:'.$order->id,
+                type: 'orden_taller',
+                severity: 'alta',
+                title: 'Orden de taller asignada',
+                message: ($order->vehicle?->plate ?? '').' · '.$order->work_details,
+                route: '/app/mecanico/ordenes',
+                entityId: $order->id,
+                audience: 'mecanico',
+                userId: $order->responsible_mechanic_id,
+                detail: [
+                    'orden' => '#'.$order->id,
+                    'vehiculo' => $order->vehicle?->plate,
+                    'trabajo' => $order->work_details,
+                    'accion' => 'Realizar el trabajo y cerrar la orden',
+                ],
+            );
+        }
+
+        foreach (
+            WorkshopWorkOrder::with(['vehicle', 'responsibleMechanic'])
+                ->where('exit_date', '>=', Carbon::now()->subDays(self::ALERT_LIFETIME_DAYS))
+                ->get() as $order
+        ) {
+            $mechanic = trim(($order->responsibleMechanic?->first_name ?? '').' '.($order->responsibleMechanic?->last_name ?? ''));
+            $this->upsert(
+                key: 'ot-lista:'.$order->id,
+                type: 'orden_taller_cerrada',
+                severity: 'media',
+                title: 'Vehículo listo del taller',
+                message: ($order->vehicle?->plate ?? '').' · '.($order->work_performed ?: 'Orden cerrada'),
+                route: '/app/secretaria/taller',
+                entityId: $order->id,
+                audience: 'secretaria',
+                detail: [
+                    'orden' => '#'.$order->id,
+                    'vehiculo' => $order->vehicle?->plate,
+                    'mecanico' => $mechanic,
+                    'trabajo_realizado' => $order->work_performed,
+                    'accion' => 'Revisar el trabajo antes de asignar la unidad',
+                ],
             );
         }
 

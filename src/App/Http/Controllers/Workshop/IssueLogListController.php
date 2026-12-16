@@ -25,6 +25,11 @@ class IssueLogListController extends Controller
         // Obtener órdenes de trabajo activas
         $workOrders = WorkshopWorkOrder::with(['vehicle', 'issueLog', 'responsibleMechanic', 'supervisor'])
             ->whereNull('exit_date')
+            // El mecánico solo ve sus órdenes; Secretaría (que gestiona hojas de ruta) ve todas.
+            ->when(
+                $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar'),
+                fn ($query) => $query->where('responsible_mechanic_id', $user->id)
+            )
             ->orderBy('id', 'desc')
             ->get();
 

@@ -139,6 +139,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
             ->json('work_order');
 
         $this->patchJson("/api/ordenes-taller/{$workOrder['id']}/cerrar", [
+            'trabajo_realizado' => 'Se reemplazó el componente defectuoso.',
             'insumos_utilizados' => [],
         ])->assertOk();
 
