@@ -4949,6 +4949,77 @@
         ]
       }
     },
+    "/api/tarifas/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Tarifas Institucionales"
+        ],
+        "summary": "Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)",
+        "description": "Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)",
+        "operationId": "patch_api_tarifas_id_estado",
+        "responses": {
+          "200": {
+            "description": "Operación exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSuccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
+          "403": {
+            "description": "Permisos insuficientes para este recurso"
+          },
+          "422": {
+            "description": "Error de validación en los parámetros enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "is_active"
+                ],
+                "properties": {
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/usuarios": {
       "get": {
         "tags": [
@@ -6256,6 +6327,77 @@
             }
           }
         ]
+      }
+    },
+    "/api/admin/tarifas/{id}/estado": {
+      "patch": {
+        "tags": [
+          "Administración Maestra"
+        ],
+        "summary": "Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)",
+        "description": "Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)",
+        "operationId": "patch_api_admin_tarifas_id_estado",
+        "responses": {
+          "200": {
+            "description": "Operación exitosa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSuccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado o token inválido"
+          },
+          "403": {
+            "description": "Permisos insuficientes para este recurso"
+          },
+          "422": {
+            "description": "Error de validación en los parámetros enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "is_active"
+                ],
+                "properties": {
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

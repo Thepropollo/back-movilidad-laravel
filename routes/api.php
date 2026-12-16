@@ -42,6 +42,7 @@ use App\Http\Controllers\Request\ParticipantController;
 use App\Http\Controllers\Request\PendingEvaluationsController;
 use App\Http\Controllers\Request\PendingRouteSheetsController;
 use App\Http\Controllers\Request\RateConfigurationListController;
+use App\Http\Controllers\Request\RateConfigurationStatusController;
 use App\Http\Controllers\Request\RateConfigurationStoreController;
 use App\Http\Controllers\Request\RateConfigurationUpdateController;
 use App\Http\Controllers\Request\ReassignRouteSheetController;
@@ -229,11 +230,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/tarifas', RateConfigurationListController::class);
         Route::post('/tarifas', RateConfigurationStoreController::class);
         Route::put('/tarifas/{id}', RateConfigurationUpdateController::class);
+        Route::patch('/tarifas/{id}/estado', RateConfigurationStatusController::class);
 
         // CRUD Gestión de Tarifas Institucionales
         Route::get('admin/tarifas', RateConfigurationListController::class);
         Route::post('admin/tarifas', RateConfigurationStoreController::class);
         Route::put('admin/tarifas/{id}', RateConfigurationUpdateController::class);
+        Route::patch('admin/tarifas/{id}/estado', RateConfigurationStatusController::class);
     });
 
     Route::middleware('permission:combustible.gestionar')->group(function () {
