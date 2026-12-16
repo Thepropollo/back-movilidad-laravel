@@ -74,13 +74,13 @@ class SolicitudStoreController extends Controller
         $return = Carbon::parse($request->input('return_date'))->startOfDay();
         $estimatedDays = (int) $departure->diffInDays($return) + 1;
 
-        $legacyDailyRate = RateConfiguration::where('rate_key', 'viatico_diario')->value('rate_value');
-        $lodgingRate = RateConfiguration::where('rate_key', 'alojamiento_diario')->value('rate_value');
-        $foodRate = RateConfiguration::where('rate_key', 'alimentacion_diaria')->value('rate_value');
+        $legacyDailyRate = RateConfiguration::amount('viatico_diario');
+        $lodgingRate = RateConfiguration::amount('alojamiento_diario');
+        $foodRate = RateConfiguration::amount('alimentacion_diaria');
         $dailyAllowanceRate = $lodgingRate !== null || $foodRate !== null
             ? (float) ($lodgingRate ?? 0) + (float) ($foodRate ?? 0)
             : (float) ($legacyDailyRate ?? 80.00);
-        $overtimeRate50 = RateConfiguration::where('rate_key', 'extra_50')->value('rate_value') ?? 5.00;
+        $overtimeRate50 = RateConfiguration::amount('extra_50') ?? 5.00;
 
         // Estimar 4 horas extras diarias a la tasa del 50%
         $overtimeEstimate = $estimatedDays * 4 * $overtimeRate50;

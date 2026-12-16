@@ -32,18 +32,14 @@ class CalculateDriverCompensationAction
 
         // 2. Obtener las tarifas configuradas
         $rateViaticoModel = RateConfiguration::where('rate_key', 'viatico_diario')->first();
-        $lodgingRateModel = RateConfiguration::where('rate_key', 'alojamiento_diario')->first();
-        $foodRateModel = RateConfiguration::where('rate_key', 'alimentacion_diaria')->first();
-        $rate50Model = RateConfiguration::where('rate_key', 'extra_50')->first();
-        $rate100Model = RateConfiguration::where('rate_key', 'extra_100')->first();
-
-        $lodgingRate = $lodgingRateModel ? (float) $lodgingRateModel->rate_value : null;
-        $foodRate = $foodRateModel ? (float) $foodRateModel->rate_value : null;
+        // Una tarifa suspendida vale 0; una que no existe usa el valor por defecto.
+        $lodgingRate = RateConfiguration::amount('alojamiento_diario');
+        $foodRate = RateConfiguration::amount('alimentacion_diaria');
         $rateViatico = $lodgingRate !== null || $foodRate !== null
             ? ($lodgingRate ?? 0) + ($foodRate ?? 0)
-            : ($rateViaticoModel ? (float) $rateViaticoModel->rate_value : 80.00);
-        $rate50 = $rate50Model ? (float) $rate50Model->rate_value : 5.00;
-        $rate100 = $rate100Model ? (float) $rate100Model->rate_value : 7.50;
+            : (RateConfiguration::amount('viatico_diario') ?? 80.00);
+        $rate50 = RateConfiguration::amount('extra_50') ?? 5.00;
+        $rate100 = RateConfiguration::amount('extra_100') ?? 7.50;
         $appliedRateId = $rateViaticoModel ? $rateViaticoModel->id : 1;
 
         // 3. Calcular noches afuera (Viáticos)

@@ -21,11 +21,19 @@ class RateConfiguration extends Model
 
     const CREATED_AT = null;
 
-    /** Claves que leen los cálculos de viáticos, horas extra y combustible: no se pueden suspender. */
-    public const SYSTEM_KEYS = [
-        'viatico_diario', 'alojamiento_diario', 'alimentacion_diaria', 'extra_50', 'extra_100',
-        'precio_diesel', 'precio_extra', 'precio_super',
-    ];
+    /**
+     * Valor que usan los cálculos: null si la tarifa no existe (el cálculo aplica su valor por defecto)
+     * y 0 si está suspendida (ese concepto no se paga).
+     */
+    public static function amount(string $key): ?float
+    {
+        $rate = static::where('rate_key', $key)->first(['rate_value', 'is_active']);
+        if (! $rate) {
+            return null;
+        }
+
+        return $rate->is_active ? (float) $rate->rate_value : 0.0;
+    }
 
     protected function casts(): array
     {

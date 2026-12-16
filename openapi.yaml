@@ -3278,7 +3278,7 @@ paths:
       tags:
       - Tarifas Institucionales
       summary: Suspender o reactivar una tarifa institucional
-      description: Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)
+      description: Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)
       requestBody:
         required: true
         content:
@@ -4115,7 +4115,7 @@ paths:
       tags:
       - Administración Maestra
       summary: Suspender o reactivar una tarifa institucional
-      description: Suspender o reactivar una tarifa institucional (las tarifas del sistema no se pueden suspender)
+      description: Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)
       requestBody:
         required: true
         content:

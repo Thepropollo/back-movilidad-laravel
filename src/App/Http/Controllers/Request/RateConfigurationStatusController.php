@@ -21,12 +21,6 @@ class RateConfigurationStatusController extends Controller
         $rate = RateConfiguration::findOrFail($id);
         $active = $request->boolean('is_active');
 
-        if (! $active && in_array($rate->rate_key, RateConfiguration::SYSTEM_KEYS, true)) {
-            return response()->json([
-                'message' => 'Esta tarifa la usan los cálculos del sistema y no se puede suspender. Modifique su valor.',
-            ], 422);
-        }
-
         $rate->update(['is_active' => $active]);
 
         SystemLog::create([

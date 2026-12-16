@@ -48,7 +48,8 @@ class DispatchFuelOrderAction
             }
 
             // 3b. El precio por galón no puede superar el 50% sobre la tarifa configurada para el combustible.
-            $referencePrice = RateConfiguration::where('rate_key', 'precio_'.$fuelOrder->dispatched_fuel_type)->value('rate_value');
+            // Precio suspendido: no se controla.
+            $referencePrice = RateConfiguration::where('rate_key', 'precio_'.$fuelOrder->dispatched_fuel_type)->where('is_active', true)->value('rate_value');
             if ($referencePrice !== null && $totalAmountPaid / $actualDispatchedGallons > (float) $referencePrice * 1.5) {
                 throw ValidationException::withMessages([
                     'valor_total_pagado' => ['El valor pagado no corresponde al precio por galón de '.$fuelOrder->dispatched_fuel_type.' (referencia USD '.number_format((float) $referencePrice, 2).').'],
