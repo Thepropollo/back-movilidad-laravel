@@ -58,15 +58,12 @@ class DashboardMetricsController extends Controller
     private function secretaria(User $user): array
     {
         $pendingAuth = MobilizationRequest::where('status', 'pendiente_secretaria')->count();
-        $pendingRectorate = MobilizationRequest::where('status', 'pendiente_rectorado')->count();
+        $pendingRectorate = MobilizationRequest::where('status', 'pendiente_rectorado')->where('mobilization_type', 'externa')->count();
         $pendingAssign = MobilizationRequest::whereIn('status', ['autorizada_secretaria', 'aprobado_rectorado'])
             ->whereDoesntHave('routeSheet')
             ->count();
-        $acceptPending = RouteSheet::where('driver_response', 'pendiente')->count();
-        $oilDue = Vehicle::whereColumn('current_mileage', '>=', 'next_oil_change_mileage')->count();
-        $openIssues = IssueLog::whereNotIn('status', ['cerrada', 'cerrado', 'resuelto'])->count();
-        $openOrders = WorkshopWorkOrder::whereNull('exit_date')->count();
-        $inWorkshop = Vehicle::where('operational_status', 'en_taller')->count();
+        $rejectedDrivers = RouteSheet::where('driver_response', 'rechazado')->count();
+        $fleetAlerts = $this->fleetAlertCount();
 
         $byStatus = MobilizationRequest::query()
             ->select('status', DB::raw('count(*) as total'))
@@ -97,7 +94,6 @@ class DashboardMetricsController extends Controller
         $soon = MobilizationRequest::whereIn('status', $openStatuses)
             ->whereBetween('departure_date', [now()->toDateString(), now()->addDays(2)->toDateString()])
             ->count();
-        $fleetAlerts = $oilDue + $openIssues + $inWorkshop + $openOrders;
         $recent = MobilizationRequest::with(['requester', 'routeSheet'])
             ->orderByDesc('id')
             ->limit(5)
@@ -112,15 +108,15 @@ class DashboardMetricsController extends Controller
                 $this->kpi('pendientes', 'Por autorizar', $pendingAuth, $pendingAuth ? 'warn' : 'ok', '/app/secretaria/autorizar', 'Bandeja digital'),
                 $this->kpi('asignar', 'Por asignar', $pendingAssign, $pendingAssign ? 'warn' : 'ok', '/app/secretaria/asignar', 'Conductor y vehículo'),
                 $this->kpi('proximas', 'Salidas en 48 h', $soon, $soon ? 'warn' : 'ok', '/app/secretaria/agenda', 'Prioridad por fecha'),
-                $this->kpi('flota', 'Alertas de flota', $fleetAlerts, $fleetAlerts ? 'danger' : 'ok', '/app/secretaria/flota/estado', 'Aceite, taller y novedades'),
+                $this->kpi('flota', 'Alertas de flota', $fleetAlerts, $fleetAlerts ? 'danger' : 'ok', '/app/secretaria/flota/estado', 'Vehículos con aceite, taller o novedades'),
             ],
             'queue' => array_values(array_filter([
                 $pendingAuth ? $this->queueItem('auth', 'Autorizar solicitudes', $pendingAuth, '/app/secretaria/autorizar', 'Internas y externas, sin oficio físico.') : null,
-                $pendingRectorate ? $this->queueItem('vic', 'Externas en Vicerrectorado', $pendingRectorate, '/app/secretaria/solicitudes', 'Distintas de las internas: requieren visto bueno.') : null,
-                $pendingAssign ? $this->queueItem('assign', 'Asignar conductor y vehículo', $pendingAssign, '/app/secretaria/asignar', 'Evite cruces: use la disponibilidad.') : null,
+                $pendingRectorate ? $this->queueItem('vic', 'Externas en Vicerrectorado', $pendingRectorate, '/app/secretaria/solicitudes', 'Solicitudes externas que esperan visto bueno de Vicerrectorado.') : null,
+                $pendingAssign ? $this->queueItem('assign', 'Asignar conductor y vehículo', $pendingAssign, '/app/secretaria/asignar', 'Solicitudes autorizadas sin conductor ni vehículo asignado.') : null,
                 $soon ? $this->queueItem('soon', 'Priorizar salidas próximas', $soon, '/app/secretaria/agenda', 'Agenda de las próximas 48 horas.') : null,
-                $fleetAlerts ? $this->queueItem('fleet', 'Atender mantenimiento', $fleetAlerts, '/app/secretaria/taller', 'Preventivo antes de que la unidad falle.') : null,
-                $acceptPending ? $this->queueItem('driver', 'Reasignar si el conductor rechaza', $acceptPending, '/app/secretaria/reasignar', 'Hojas de ruta sin aceptación.') : null,
+                $fleetAlerts ? $this->queueItem('fleet', 'Atender mantenimiento', $fleetAlerts, '/app/secretaria/taller', 'Vehículos con cambio de aceite vencido, taller abierto o novedad sin resolver.') : null,
+                $rejectedDrivers ? $this->queueItem('driver', 'Reasignar si el conductor rechaza', $rejectedDrivers, '/app/secretaria/reasignar', 'Hojas de ruta con viaje rechazado por el conductor.') : null,
             ])),
             'charts' => [
                 $this->chart('por_tipo', 'Interna vs externa', $byType),
@@ -140,7 +136,7 @@ class DashboardMetricsController extends Controller
 
     private function vicerrector(User $user): array
     {
-        $pending = MobilizationRequest::where('status', 'pendiente_rectorado')->count();
+        $pending = MobilizationRequest::where('status', 'pendiente_rectorado')->where('mobilization_type', 'externa')->count();
         $approved = MobilizationRequest::where('mobilization_type', 'externa')->whereIn('status', ['aprobado_rectorado', 'aprobada'])->count();
         $rejected = MobilizationRequest::where('mobilization_type', 'externa')
             ->whereIn('status', ['rechazada', 'rechazado_rectorado', 'rechazada_rectorado'])
@@ -404,6 +400,22 @@ class DashboardMetricsController extends Controller
             'recent' => [],
             'exports' => [],
         ];
+    }
+
+    /**
+     * Vehículos con aceite vencido, orden de taller abierta o novedad sin solventar.
+     * Un vehículo se cuenta una sola vez aunque tenga varias condiciones; las novedades
+     * sin vehículo asociado cuentan como una cada una.
+     */
+    private function fleetAlertCount(): int
+    {
+        $oilVehicles = Vehicle::whereColumn('current_mileage', '>=', 'next_oil_change_mileage')->pluck('id');
+        $orderVehicles = WorkshopWorkOrder::whereNull('exit_date')->pluck('vehicle_id');
+        $openIssues = IssueLog::whereNot('status', 'solventado');
+        $issueVehicles = (clone $openIssues)->whereNotNull('vehicle_id')->pluck('vehicle_id');
+        $issuesWithoutVehicle = (clone $openIssues)->whereNull('vehicle_id')->count();
+
+        return $oilVehicles->merge($orderVehicles)->merge($issueVehicles)->filter()->unique()->count() + $issuesWithoutVehicle;
     }
 
     /**
