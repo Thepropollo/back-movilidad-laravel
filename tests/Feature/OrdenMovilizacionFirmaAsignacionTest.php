@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
+use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
 use Domain\Requests\Actions\SignInstitutionalDocumentAction;
 use Domain\Requests\Models\DocumentSignature;
 use Domain\Requests\Models\GeneratedDocument;
@@ -11,6 +12,7 @@ use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\Concerns\FirmaOrdenMovilizacion;
 use Tests\TestCase;
@@ -25,35 +27,41 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
         $this->seed();
     }
 
-    public function test_asignar_sin_firmas_completas_falla_con_422_en_request_id(): void
+    public function test_asignar_no_exige_orden_firmada(): void
     {
         $request = $this->solicitudAprobada();
-        $this->firmarOrdenMovilizacion($request->id)->signatures()->delete();
-        $payload = $this->payloadAsignacion($request);
 
         $this->actingAs(User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail())
-            ->postJson('/api/hojas-ruta', $payload)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['request_id'])
-            ->assertJsonPath('errors.request_id.0', 'Debe firmarse la orden de movilización antes de asignar. Faltan: Autoridad');
+            ->postJson('/api/hojas-ruta', $this->payloadAsignacion($request))
+            ->assertSuccessful();
 
-        $this->assertDatabaseMissing('route_sheets', ['request_id' => $request->id]);
+        $this->assertDatabaseHas('route_sheets', ['request_id' => $request->id]);
     }
 
-    public function test_asignar_con_firma_de_autoridad_pasa_la_validacion_de_firmas(): void
+    public function test_firmar_orden_sin_chofer_y_vehiculo_asignados_falla(): void
     {
         $request = $this->solicitudAprobada();
-        $this->firmarOrdenMovilizacion($request->id);
-        $payload = $this->payloadAsignacion($request);
+        $orden = $this->ordenGenerada($request);
+        $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
 
-        $response = $this->actingAs(User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail())
-            ->postJson('/api/hojas-ruta', $payload);
+        $this->expectException(ValidationException::class);
+        app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
+    }
 
-        $this->assertStringNotContainsString(
-            'Debe firmarse la orden de movilización',
-            (string) $response->getContent()
-        );
-        $response->assertJsonMissingValidationErrors(['request_id']);
+    public function test_firmar_orden_asignada_incluye_chofer_y_placa_en_el_documento(): void
+    {
+        $request = $this->solicitudAprobada();
+        $orden = $this->ordenGenerada($request);
+        $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+        $sheet = $this->asignar($request);
+
+        $firma = app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
+
+        $this->assertSame('autoridad', $firma->slot);
+        $xml = $this->contenidoDocx($orden->fresh());
+        $this->assertStringContainsString($sheet->vehicle->plate, $xml);
+        $this->assertStringContainsString($sheet->driver->user->last_name, $xml);
+        $this->assertStringContainsString($sheet->vehicle->registration_number, $xml);
     }
 
     public function test_autoridad_puede_firmar_la_orden_despues_de_asignada(): void
@@ -81,6 +89,40 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
         $action->execute($orden->fresh(), $secretaria, 'autoridad');
     }
 
+    public function test_firmar_orden_sin_cargo_del_solicitante_falla_con_mensaje(): void
+    {
+        $request = $this->solicitudAprobada();
+        $request->requester->update(['job_title' => null]);
+        $orden = $this->ordenGenerada($request);
+        $this->asignar($request);
+        $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+
+        try {
+            app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
+            $this->fail('Debió bloquear la firma sin cargo.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('no tiene cargo registrado', $e->errors()['document'][0]);
+        }
+        $this->assertSame(0, $orden->signatures()->count());
+    }
+
+    public function test_firmar_orden_sin_numero_de_comunicacion_lo_asigna(): void
+    {
+        $request = $this->solicitudAprobada();
+        $this->assertNull($request->communication_number);
+        $orden = $this->ordenGenerada($request);
+        $this->asignar($request);
+        $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+
+        app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
+
+        $numero = (string) $request->fresh()->communication_number;
+        $this->assertMatchesRegularExpression('/^COM-\d{4}-\d{4}$/', $numero);
+        $xml = $this->contenidoDocx($orden->fresh());
+        $this->assertStringContainsString($numero, $xml);
+        $this->assertStringNotContainsString('Pendiente de datos', $xml);
+    }
+
     private function solicitudAprobada(): MobilizationRequest
     {
         return MobilizationRequest::create([
@@ -98,6 +140,39 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
             'occupant_count' => 1,
             'status' => 'autorizada_secretaria',
         ]);
+    }
+
+    private function asignar(MobilizationRequest $request): RouteSheet
+    {
+        return RouteSheet::create([
+            'request_id' => $request->id,
+            'vehicle_id' => Vehicle::query()->value('id'),
+            'driver_id' => Driver::query()->value('id'),
+            'transport_chief_id' => User::where('email', 'secretaria@uleam.edu.ec')->value('id'),
+            'initial_mileage' => 0,
+            'trip_status' => 'programado',
+            'driver_response' => 'pendiente',
+        ])->load(['vehicle', 'driver.user']);
+    }
+
+    private function ordenGenerada(MobilizationRequest $request): GeneratedDocument
+    {
+        $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+
+        return app(GenerateInstitutionalDocumentAction::class)->execute('orden_movilizacion', $secretaria, $request->id);
+    }
+
+    private function contenidoDocx(GeneratedDocument $orden): string
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'orden').'.docx';
+        file_put_contents($tmp, Storage::disk()->get($orden->file_path));
+        $zip = new \ZipArchive;
+        $zip->open($tmp);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmp);
+
+        return (string) $xml;
     }
 
     private function payloadAsignacion(MobilizationRequest $request): array

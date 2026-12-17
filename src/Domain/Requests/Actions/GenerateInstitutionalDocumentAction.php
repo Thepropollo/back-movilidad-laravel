@@ -563,10 +563,10 @@ class GenerateInstitutionalDocumentAction
         $tipo = $order->maintenance_type === 'correctivo' ? 'CORRECTIVO' : 'PREVENTIVO';
         $template->setRelative($tipo, 1, 'X');
 
-        $template->setRight('FECHA:', optional($order->entry_date)?->format('d/m/Y'));
-        $template->setRight('MECÁNICO:', $this->personName($order->responsibleMechanic));
-        $template->setRight('VEHÍCULO:', trim(($order->vehicle?->brand.' '.$order->vehicle?->model) ?: ''));
-        $template->setRight('PLACA:', $order->vehicle?->plate);
+        $template->setRight('FECHA:', optional($order->entry_date)?->format('d/m/Y') ?: 'Sin registro');
+        $template->setRight('MECÁNICO:', $this->personName($order->responsibleMechanic) ?: 'Sin registro');
+        $template->setRight('VEHÍCULO:', trim(($order->vehicle?->brand.' '.$order->vehicle?->model) ?: '') ?: 'Sin registro');
+        $template->setRight('PLACA:', $order->vehicle?->plate ?: 'Sin registro');
 
         $detail = trim((string) ($order->work_details ?: 'Sin detalle'));
         if ($order->issueLog) {
@@ -594,12 +594,12 @@ class GenerateInstitutionalDocumentAction
         $order->loadMissing(['vehicle', 'responsibleMechanic', 'supplyProvisions.supply']);
         $template = DocxTemplate::fromFile(self::TEMPLATE_DIR.'PST-02-F-004-provision-lubricantes.docx');
 
-        $template->setInline('Fecha', $this->dateOf($order->exit_date ?? $order->entry_date, 'd/m/Y'));
+        $template->setInline('Fecha', $this->dateOf($order->exit_date ?? $order->entry_date, 'd/m/Y') ?? 'Sin registro');
         $template->setInline('N.º de oficio', $order->id);
-        $template->setRight('MARCA', $order->vehicle?->brand);
-        $template->setRight('MODELO', $order->vehicle?->model);
-        $template->setRight('PLACA', $order->vehicle?->plate);
-        $template->setRight('KILOMETRAJE', $order->vehicle?->current_mileage);
+        $template->setRight('MARCA', $order->vehicle?->brand ?: 'Sin registro');
+        $template->setRight('MODELO', $order->vehicle?->model ?: 'Sin registro');
+        $template->setRight('PLACA', $order->vehicle?->plate ?: 'Sin registro');
+        $template->setRight('KILOMETRAJE', $order->vehicle?->current_mileage ?? 'Sin registro');
 
         $lines = [];
         foreach ($order->supplyProvisions as $row) {

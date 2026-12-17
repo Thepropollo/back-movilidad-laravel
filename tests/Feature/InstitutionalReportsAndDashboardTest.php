@@ -274,6 +274,12 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        \Domain\Requests\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
+        $this->postJson('/api/hojas-ruta', [
+            'request_id' => $requestId,
+            'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'driver_id' => \Domain\Auth\Models\Driver::query()->value('id'),
+        ])->assertSuccessful();
         $documentId = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -467,6 +473,13 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        \Domain\Requests\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
+        // La orden se firma después de asignar chofer y vehículo.
+        $this->postJson('/api/hojas-ruta', [
+            'request_id' => $requestId,
+            'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'driver_id' => \Domain\Auth\Models\Driver::query()->value('id'),
+        ])->assertSuccessful();
 
         return $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',

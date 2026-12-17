@@ -6,6 +6,7 @@ use Domain\Auth\Models\User;
 use Domain\Requests\Models\DocumentSignature;
 use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\MobilizationRequest;
+use Domain\Requests\Support\CommunicationNumber;
 use Domain\Requests\Support\DigitalSignatureService;
 use Domain\Requests\Support\RequestWorkflow;
 use Illuminate\Support\Facades\DB;
@@ -28,12 +29,24 @@ class SignInstitutionalDocumentAction
         return DB::transaction(function () use ($document, $actor, $slot, $ipAddress) {
             $document = GeneratedDocument::query()->whereKey($document->id)->lockForUpdate()->firstOrFail();
 
-            // La autoridad aprueba la orden, así que su firma no se bloquea por la asignación.
-            if ($document->document_type === 'orden_movilizacion' && $slot !== 'autoridad') {
+            // La orden se firma después de asignar chofer y vehículo: sus datos van impresos en el documento.
+            if ($document->document_type === 'orden_movilizacion') {
                 $closedRequest = $document->request;
-                if ($closedRequest && ($closedRequest->routeSheet()->exists() || in_array($closedRequest->status, ['aprobada', 'en_ruta', 'finalizada', 'rechazada'], true))) {
-                    throw ValidationException::withMessages(['document' => ['La solicitud ya fue asignada o cerrada; la orden no puede firmarse.']]);
+                if ($closedRequest && in_array($closedRequest->status, ['finalizada', 'rechazada'], true)) {
+                    throw ValidationException::withMessages(['document' => ['La solicitud ya fue cerrada; la orden no puede firmarse.']]);
                 }
+                $routeSheet = $closedRequest?->routeSheet;
+                if (! $routeSheet?->driver_id || ! $routeSheet?->vehicle_id) {
+                    throw ValidationException::withMessages(['document' => ['Primero asigne chofer y vehículo a la solicitud; la orden se firma con esos datos.']]);
+                }
+                if (! $routeSheet->vehicle->registration_number) {
+                    throw ValidationException::withMessages(['document' => ['La unidad asignada no tiene matrícula registrada; no se puede firmar la orden.']]);
+                }
+                if (blank($closedRequest->requester?->job_title)) {
+                    throw ValidationException::withMessages(['document' => ['El solicitante no tiene cargo registrado; complete su cargo antes de firmar la orden.']]);
+                }
+                // Número de comunicación: se asigna con la numeración existente si la solicitud no lo tiene.
+                CommunicationNumber::assignIfBlank($closedRequest);
             }
 
             $slots = GeneratedDocument::signatureSlots($document->document_type);

@@ -6,7 +6,6 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\SystemLog;
-use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\RouteSheet;
 use Domain\Requests\Models\MobilizationRequest;
 use Domain\Requests\Support\ScheduleInterval;
@@ -36,22 +35,6 @@ class CreateRouteSheetAction
             if ($request->routeSheet) {
                 throw ValidationException::withMessages([
                     'request_id' => ['La solicitud ya tiene una hoja de ruta asignada.'],
-                ]);
-            }
-
-            $orden = GeneratedDocument::query()
-                ->where('document_type', 'orden_movilizacion')
-                ->where('request_id', $requestId)
-                ->latest('id')
-                ->first();
-            $slots = GeneratedDocument::signatureSlots('orden_movilizacion');
-            $signedSlots = $orden ? $orden->signatures()->pluck('slot')->unique()->all() : [];
-            $missing = array_values(array_diff(array_keys($slots), $signedSlots));
-
-            if (! $orden || $missing !== []) {
-                $labels = $orden ? array_map(fn (string $slot) => $slots[$slot]['label'], $missing) : array_column($slots, 'label');
-                throw ValidationException::withMessages([
-                    'request_id' => ['Debe firmarse la orden de movilización antes de asignar. Faltan: '.implode(', ', $labels)],
                 ]);
             }
 
