@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\FirmaOrdenMovilizacion;

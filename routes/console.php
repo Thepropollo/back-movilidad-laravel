@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Domain\Auth\Actions\CreateInitialSecretariatUserAction;
-use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Support\CommunicationNumber;
+use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Support\CommunicationNumber;
 use Illuminate\Support\Facades\DB;
 
 Artisan::command('inspire', function () {

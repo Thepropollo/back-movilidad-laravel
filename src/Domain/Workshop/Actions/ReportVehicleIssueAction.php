@@ -3,7 +3,7 @@
 namespace Domain\Workshop\Actions;
 
 use Domain\Auth\Models\Driver;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Workshop\Models\IssueLog;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;

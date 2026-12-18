@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\DeliveryReceptionAct;
-use Domain\Requests\Models\ChecklistInventoryComponent;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Workshop\Models\DeliveryReceptionAct;
+use Domain\Workshop\Models\ChecklistInventoryComponent;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

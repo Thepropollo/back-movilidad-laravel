@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Request\InstitutionalDocumentController;
+use App\Http\Controllers\Documents\InstitutionalDocumentController;
 use Domain\Auth\Models\User;
-use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Requests\Models\GeneratedDocument;
+use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Documents\Models\GeneratedDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;

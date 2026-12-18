@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;

@@ -9,14 +9,14 @@ use Domain\Auth\Models\DriverLicense;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\SystemLog;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\ChecklistInventoryComponent;
-use Domain\Requests\Models\DeliveryReceptionAct;
-use Domain\Requests\Models\FuelOrder;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\PassengerManifest;
-use Domain\Requests\Models\RateConfiguration;
-use Domain\Requests\Models\RouteSheet;
-use Domain\Requests\Models\ServiceStation;
+use Domain\Workshop\Models\ChecklistInventoryComponent;
+use Domain\Workshop\Models\DeliveryReceptionAct;
+use Domain\Fuel\Models\FuelOrder;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\PassengerManifest;
+use Domain\Compensations\Models\RateConfiguration;
+use Domain\Trips\Models\RouteSheet;
+use Domain\Fuel\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Domain\Workshop\Models\SupplyInventory;
@@ -723,7 +723,7 @@ class DatabaseSeeder extends Seeder
         );
 
         MobilizationRequest::whereNull('communication_number')->orderBy('id')->get()->each(
-            fn (MobilizationRequest $request) => \Domain\Requests\Support\CommunicationNumber::assignIfBlank($request)
+            fn (MobilizationRequest $request) => \Domain\Solicitudes\Support\CommunicationNumber::assignIfBlank($request)
         );
     }
 

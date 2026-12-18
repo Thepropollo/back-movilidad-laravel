@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\FirmaOrdenMovilizacion;
@@ -277,7 +277,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
-        \Domain\Requests\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
+        \Domain\Solicitudes\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
         $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
             'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
@@ -327,14 +327,14 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertStatus(422);
 
-        $this->assertSame(1, \Domain\Requests\Models\DocumentSignature::where('document_id', $documentId)->where('slot', 'autoridad')->count());
+        $this->assertSame(1, \Domain\Documents\Models\DocumentSignature::where('document_id', $documentId)->where('slot', 'autoridad')->count());
     }
 
     public function test_misma_persona_no_puede_firmar_dos_espacios_del_mismo_documento(): void
     {
         $user = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
         $user->roles()->syncWithoutDetaching([\Domain\Auth\Models\Role::where('name', 'docente')->value('id')]);
-        $document = \Domain\Requests\Models\GeneratedDocument::create([
+        $document = \Domain\Documents\Models\GeneratedDocument::create([
             'document_type' => 'hoja_ruta',
             'source' => 'uploaded',
             'file_path' => 'documentos/hoja.docx',
@@ -343,7 +343,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'file_hash' => str_repeat('c', 64),
             'generated_by' => $user->id,
         ]);
-        $service = app(\Domain\Requests\Actions\SignInstitutionalDocumentAction::class);
+        $service = app(\Domain\Documents\Actions\SignInstitutionalDocumentAction::class);
         $service->execute($document, $user, 'secretaria');
 
         $this->expectException(\Illuminate\Validation\ValidationException::class);
@@ -357,7 +357,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertOk();
 
-        $path = \Domain\Requests\Models\GeneratedDocument::findOrFail($documentId)->file_path;
+        $path = \Domain\Documents\Models\GeneratedDocument::findOrFail($documentId)->file_path;
         \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'contenido alterado');
 
         $this->getJson("/api/documentos/{$documentId}/verificar")
@@ -369,7 +369,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
     public function test_documento_sin_hash_ni_archivo_no_se_firma(): void
     {
         $actor = $this->actingAsEmail('secretaria@uleam.edu.ec');
-        $document = \Domain\Requests\Models\GeneratedDocument::create([
+        $document = \Domain\Documents\Models\GeneratedDocument::create([
             'document_type' => 'orden_movilizacion',
             'source' => 'uploaded',
             'file_path' => 'documentos/inexistente.docx',
@@ -382,7 +382,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$document->id}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertStatus(422);
 
-        $this->assertSame(0, \Domain\Requests\Models\DocumentSignature::where('document_id', $document->id)->count());
+        $this->assertSame(0, \Domain\Documents\Models\DocumentSignature::where('document_id', $document->id)->count());
     }
 
     public function test_listado_marca_can_download_segun_permiso_real(): void
@@ -407,7 +407,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'request_id' => $requestId,
         ])->assertCreated()->json('document.id');
         // Documento de tipo que el docente no puede generar: aparece en su listado por la solicitud.
-        \Domain\Requests\Models\GeneratedDocument::query()->whereKey($documentId)->update(['document_type' => 'informe_mensual']);
+        \Domain\Documents\Models\GeneratedDocument::query()->whereKey($documentId)->update(['document_type' => 'informe_mensual']);
 
         $this->actingAsEmail('docente@uleam.edu.ec');
         $docente = collect($this->getJson('/api/documentos')->assertOk()->json())->firstWhere('id', $documentId);

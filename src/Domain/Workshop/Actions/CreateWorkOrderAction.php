@@ -3,7 +3,7 @@
 namespace Domain\Workshop\Actions;
 
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;

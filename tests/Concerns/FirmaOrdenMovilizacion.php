@@ -4,9 +4,9 @@ namespace Tests\Concerns;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\DocumentSignature;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
+use Domain\Documents\Models\DocumentSignature;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Vehicles\Models\Vehicle;
 
 /** Registra la orden de movilización de una solicitud con las firmas de todos sus espacios (sin criptografía). */

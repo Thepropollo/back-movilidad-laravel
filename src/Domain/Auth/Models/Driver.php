@@ -2,7 +2,7 @@
 
 namespace Domain\Auth\Models;
 
-use Domain\Requests\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheet;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,14 +36,6 @@ class Driver extends Model
     public function licenses(): HasMany
     {
         return $this->hasMany(DriverLicense::class, 'driver_id');
-    }
-
-    /**
-     * Obtener las asistencias diarias registradas para este chofer.
-     */
-    public function attendances(): HasMany
-    {
-        return $this->hasMany(DailyAttendance::class, 'driver_id');
     }
 
     /**

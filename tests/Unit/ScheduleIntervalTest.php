@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use Domain\Requests\Support\ScheduleInterval;
+use Domain\Trips\Support\ScheduleInterval;
 use PHPUnit\Framework\TestCase;
 
 class ScheduleIntervalTest extends TestCase

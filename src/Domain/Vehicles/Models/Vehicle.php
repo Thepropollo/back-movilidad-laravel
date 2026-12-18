@@ -2,7 +2,7 @@
 
 namespace Domain\Vehicles\Models;
 
-use Domain\Requests\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheet;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
