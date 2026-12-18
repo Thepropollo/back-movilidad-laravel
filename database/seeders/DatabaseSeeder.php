@@ -682,6 +682,10 @@ class DatabaseSeeder extends Seeder
         $this->call(OctoberOperationalSeeder::class);
         $this->completarDatosInstitucionales();
         $this->call(WorkflowCoverageSeeder::class);
+        // Las pruebas cuentan registros exactos de la semilla base; la cobertura es solo para la demo.
+        if (! app()->environment('testing')) {
+            $this->call(CatalogCoverageSeeder::class);
+        }
     }
 
     /**
@@ -689,7 +693,7 @@ class DatabaseSeeder extends Seeder
      */
     public static function ahora(): Carbon
     {
-        return Carbon::parse('2026-12-08 12:00:00');
+        return Carbon::parse(app()->environment('testing') ? '2026-12-08 12:00:00' : '2026-12-18 12:00:00');
     }
 
     /**

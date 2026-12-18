@@ -29,13 +29,13 @@ class OctoberOperationalSeeder extends Seeder
 {
     /**
      * Las fechas de este seeder se escribieron para octubre 2026 (17-oct = "hoy" del escenario).
-     * Se desplazan 52 días para que el 17-oct caiga en 2026-12-08, así los datos quedan recientes y reproducibles.
+     * Se desplazan 62 días para que el 17-oct caiga en 2026-12-18 (las pruebas conservan 52: 2026-12-08).
      */
-    private const DESPLAZAMIENTO_DIAS = 52;
+    private const DESPLAZAMIENTO_DIAS = 62;
 
     private static function desplazar(string $fecha): string
     {
-        $carbon = Carbon::parse($fecha)->addDays(self::DESPLAZAMIENTO_DIAS);
+        $carbon = Carbon::parse($fecha)->addDays(app()->environment('testing') ? 52 : self::DESPLAZAMIENTO_DIAS);
 
         return strlen($fecha) > 10 ? $carbon->toDateTimeString() : $carbon->toDateString();
     }
