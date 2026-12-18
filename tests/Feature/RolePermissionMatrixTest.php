@@ -17,7 +17,7 @@ class RolePermissionMatrixTest extends TestCase
 
     private const ROLE_NAMES = [
         'administrador', 'secretaria', 'conductor', 'mecanico', 'docente',
-        'responsable_facultad', 'vicerrector', 'estudiante',
+        'responsable_facultad', 'gerencia_administrativa', 'estudiante',
         'solicitante', 'rector', 'jefe_transporte', 'chofer', 'pasajero',
     ];
 
@@ -39,11 +39,11 @@ class RolePermissionMatrixTest extends TestCase
             ['conductor', 'GET', '/api/reportes/kpis', false],
             ['docente', 'GET', '/api/tarifas', false],
             ['mecanico', 'GET', '/api/ordenes-taller', true],
-            ['vicerrector', 'PATCH', '/api/solicitudes/1/aprobar-rectorado', true],
-            ['docente', 'PATCH', '/api/solicitudes/1/aprobar-rectorado', false],
+            ['gerencia_administrativa', 'PATCH', '/api/solicitudes/1/aprobar-gerencia', true],
+            ['docente', 'PATCH', '/api/solicitudes/1/aprobar-gerencia', false],
             ['secretaria', 'GET', '/api/logs-sistema', true],
             ['estudiante', 'GET', '/api/mis-invitaciones', true],
-            ['vicerrector', 'GET', '/api/reportes/mensual', true],
+            ['gerencia_administrativa', 'GET', '/api/reportes/mensual', true],
             ['conductor', 'GET', '/api/mis-compensaciones', true],
             ['administrador', 'GET', '/api/reportes/kpis', false],
             ['administrador', 'GET', '/api/admin/usuarios', true],

@@ -22,11 +22,6 @@ class Role extends Model
         return $this->hasMany(User::class, 'role_id');
     }
 
-    public function assignedUsers(): BelongsToMany
-    {
-        return $this->belongsToMany(User::class)->withTimestamps();
-    }
-
     public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(Permission::class, 'permission_role');

@@ -3,7 +3,7 @@
 namespace Domain\Workshop\Models;
 
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

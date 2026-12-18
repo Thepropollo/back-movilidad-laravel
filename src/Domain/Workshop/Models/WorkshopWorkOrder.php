@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'supervisor_id',
     'maintenance_type',
     'work_details',
+    'work_performed',
     'entry_date',
     'exit_date',
 ])]

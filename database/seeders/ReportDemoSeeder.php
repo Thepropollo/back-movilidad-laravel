@@ -5,10 +5,10 @@ namespace Database\Seeders;
 use Carbon\Carbon;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\FuelOrder;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\RouteSheet;
-use Domain\Requests\Models\ServiceStation;
+use Domain\Fuel\Models\FuelOrder;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
+use Domain\Fuel\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Illuminate\Database\Seeder;
@@ -35,7 +35,7 @@ class ReportDemoSeeder extends Seeder
             ->get()
             ->values();
         $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->first();
-        $vicerrector = User::where('email', 'vicerrector@uleam.edu.ec')->first();
+        $gerencia = User::where('email', 'gerencia@uleam.edu.ec')->first();
         $drivers = Driver::query()
             ->whereIn('user_id', User::query()
                 ->whereIn('email', ['conductor1@uleam.edu.ec', 'conductor.mecanico@uleam.edu.ec'])
@@ -50,7 +50,7 @@ class ReportDemoSeeder extends Seeder
             ->values();
         $station = ServiceStation::query()->where('active_agreement', true)->orderBy('id')->first();
 
-        if ($requesters->count() < 2 || ! $secretaria || ! $vicerrector || $drivers->count() < 2 || $vehicles->count() < 2 || ! $station) {
+        if ($requesters->count() < 2 || ! $secretaria || ! $gerencia || $drivers->count() < 2 || $vehicles->count() < 2 || ! $station) {
             throw new \RuntimeException('Faltan cuentas, conductores, vehículos o estación. Ejecuta primero DatabaseSeeder.');
         }
 
@@ -58,22 +58,22 @@ class ReportDemoSeeder extends Seeder
         $createdRequests = [];
         $createdSheets = [];
 
-        DB::transaction(function () use ($requesters, $secretaria, $vicerrector, $drivers, $vehicles, $station, $destinations, &$createdRequests, &$createdSheets): void {
+        DB::transaction(function () use ($requesters, $secretaria, $gerencia, $drivers, $vehicles, $station, $destinations, &$createdRequests, &$createdSheets): void {
             for ($number = 1; $number <= self::REQUEST_COUNT; $number++) {
                 $isPendingSecretaria = $number <= 12;
-                $isPendingVicerrectorado = $number > 12 && $number <= 20;
-                $isExternal = $isPendingVicerrectorado || $number % 3 === 0;
+                $isPendingGerencia = $number > 12 && $number <= 20;
+                $isExternal = $isPendingGerencia || $number % 3 === 0;
                 $requester = $requesters[($number - 1) % $requesters->count()];
                 $destination = $destinations[($number - 1) % count($destinations)];
                 $estimatedDays = ($number % 4) + 1;
-                $departureDate = $isPendingSecretaria || $isPendingVicerrectorado
+                $departureDate = $isPendingSecretaria || $isPendingGerencia
                     ? Carbon::today()->addDays(($number % 28) + 1)
                     : Carbon::today()->subDays((($number * 17) % 59) + 1);
                 $status = $isPendingSecretaria
                     ? 'pendiente_secretaria'
-                    : ($isPendingVicerrectorado ? 'pendiente_rectorado' : 'aprobada');
+                    : ($isPendingGerencia ? 'pendiente_gerencia' : 'aprobada');
                 $routeNumber = $number - 21;
-                $isFinished = ! $isPendingSecretaria && ! $isPendingVicerrectorado && $routeNumber % 4 !== 0;
+                $isFinished = ! $isPendingSecretaria && ! $isPendingGerencia && $routeNumber % 4 !== 0;
 
                 if ($isFinished) {
                     $status = 'finalizada';
@@ -94,12 +94,12 @@ class ReportDemoSeeder extends Seeder
                         'projected_cost' => 75 + (($number * 23) % 925),
                         'status' => $status,
                         'secretaria_approver_id' => $isPendingSecretaria ? null : $secretaria->id,
-                        'rectorate_approver_id' => $isExternal && ! $isPendingVicerrectorado ? $vicerrector->id : null,
+                        'management_approver_id' => $isExternal && ! $isPendingGerencia ? $gerencia->id : null,
                     ]
                 );
                 $createdRequests[] = $request->id;
 
-                if ($isPendingSecretaria || $isPendingVicerrectorado) {
+                if ($isPendingSecretaria || $isPendingGerencia) {
                     continue;
                 }
 

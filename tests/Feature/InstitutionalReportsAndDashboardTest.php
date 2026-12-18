@@ -3,15 +3,16 @@
 namespace Tests\Feature;
 
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\FirmaOrdenMovilizacion;
 use Tests\TestCase;
 
 class InstitutionalReportsAndDashboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use FirmaOrdenMovilizacion, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -47,7 +48,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertContains('Salidas del mes', $labels);
     }
 
-    public function test_facultad_y_vicerrector_tienen_tablero_con_constancia(): void
+    public function test_facultad_y_gerencia_administrativa_tienen_tablero_con_constancia(): void
     {
         $this->actingAsEmail('decano@uleam.edu.ec');
         $facultad = $this->getJson('/api/dashboard/metrics?focus=responsable_facultad')->assertOk();
@@ -55,8 +56,8 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertGreaterThanOrEqual(4, count($facultad->json('kpis')));
         $this->assertNotEmpty($facultad->json('recent'));
 
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
-        $vic = $this->getJson('/api/dashboard/metrics?focus=vicerrector')->assertOk();
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
+        $vic = $this->getJson('/api/dashboard/metrics?focus=gerencia_administrativa')->assertOk();
         $this->assertSame('Autorización de viajes externos', $vic->json('title'));
         $labels = collect($vic->json('kpis'))->pluck('label')->all();
         $this->assertContains('Por aprobar', $labels);
@@ -162,6 +163,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $created = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -199,6 +201,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $primera = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -218,7 +221,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
     public function test_nombre_de_autoridad_no_aparece_en_docx_sin_firma(): void
     {
         $documentId = $this->crearOrdenParaFirma('PORTOVIEJO AUTORIDAD');
-        $autoridad = User::where('email', 'vicerrector@uleam.edu.ec')->firstOrFail();
+        $autoridad = User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail();
         $nombre = trim($autoridad->first_name.' '.$autoridad->last_name);
 
         $sinFirma = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
@@ -274,6 +277,12 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        \Domain\Solicitudes\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
+        $this->postJson('/api/hojas-ruta', [
+            'request_id' => $requestId,
+            'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'driver_id' => \Domain\Auth\Models\Driver::query()->value('id'),
+        ])->assertSuccessful();
         $documentId = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -318,14 +327,14 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertStatus(422);
 
-        $this->assertSame(1, \Domain\Requests\Models\DocumentSignature::where('document_id', $documentId)->where('slot', 'autoridad')->count());
+        $this->assertSame(1, \Domain\Documents\Models\DocumentSignature::where('document_id', $documentId)->where('slot', 'autoridad')->count());
     }
 
     public function test_misma_persona_no_puede_firmar_dos_espacios_del_mismo_documento(): void
     {
         $user = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
         $user->roles()->syncWithoutDetaching([\Domain\Auth\Models\Role::where('name', 'docente')->value('id')]);
-        $document = \Domain\Requests\Models\GeneratedDocument::create([
+        $document = \Domain\Documents\Models\GeneratedDocument::create([
             'document_type' => 'hoja_ruta',
             'source' => 'uploaded',
             'file_path' => 'documentos/hoja.docx',
@@ -334,7 +343,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'file_hash' => str_repeat('c', 64),
             'generated_by' => $user->id,
         ]);
-        $service = app(\Domain\Requests\Actions\SignInstitutionalDocumentAction::class);
+        $service = app(\Domain\Documents\Actions\SignInstitutionalDocumentAction::class);
         $service->execute($document, $user, 'secretaria');
 
         $this->expectException(\Illuminate\Validation\ValidationException::class);
@@ -348,7 +357,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertOk();
 
-        $path = \Domain\Requests\Models\GeneratedDocument::findOrFail($documentId)->file_path;
+        $path = \Domain\Documents\Models\GeneratedDocument::findOrFail($documentId)->file_path;
         \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'contenido alterado');
 
         $this->getJson("/api/documentos/{$documentId}/verificar")
@@ -360,7 +369,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
     public function test_documento_sin_hash_ni_archivo_no_se_firma(): void
     {
         $actor = $this->actingAsEmail('secretaria@uleam.edu.ec');
-        $document = \Domain\Requests\Models\GeneratedDocument::create([
+        $document = \Domain\Documents\Models\GeneratedDocument::create([
             'document_type' => 'orden_movilizacion',
             'source' => 'uploaded',
             'file_path' => 'documentos/inexistente.docx',
@@ -373,7 +382,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->postJson("/api/documentos/{$document->id}/firmar", ['slot' => 'autoridad', 'declaration' => true])
             ->assertStatus(422);
 
-        $this->assertSame(0, \Domain\Requests\Models\DocumentSignature::where('document_id', $document->id)->count());
+        $this->assertSame(0, \Domain\Documents\Models\DocumentSignature::where('document_id', $document->id)->count());
     }
 
     public function test_listado_marca_can_download_segun_permiso_real(): void
@@ -392,12 +401,13 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $documentId = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
         ])->assertCreated()->json('document.id');
         // Documento de tipo que el docente no puede generar: aparece en su listado por la solicitud.
-        \Domain\Requests\Models\GeneratedDocument::query()->whereKey($documentId)->update(['document_type' => 'informe_mensual']);
+        \Domain\Documents\Models\GeneratedDocument::query()->whereKey($documentId)->update(['document_type' => 'informe_mensual']);
 
         $this->actingAsEmail('docente@uleam.edu.ec');
         $docente = collect($this->getJson('/api/documentos')->assertOk()->json())->firstWhere('id', $documentId);
@@ -467,6 +477,8 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        // La orden se firma después de asignar chofer y vehículo.
+        $this->asignarHojaRutaDisponible($requestId);
 
         return $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
@@ -474,9 +486,9 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('document.id');
     }
 
-    public function test_vicerrector_no_puede_exportar_flota(): void
+    public function test_gerencia_administrativa_no_puede_exportar_flota(): void
     {
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
         $this->getJson('/api/reportes/flota')->assertForbidden();
         $this->get('/api/reportes/mensual?format=pdf')->assertOk();
     }

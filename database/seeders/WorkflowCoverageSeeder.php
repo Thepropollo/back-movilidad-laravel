@@ -4,13 +4,13 @@ namespace Database\Seeders;
 
 use Domain\Alerts\Actions\GenerateAlertsAction;
 use Domain\Auth\Models\User;
-use Domain\Requests\Actions\CalculateDriverCompensationAction;
-use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Requests\Actions\SignInstitutionalDocumentAction;
-use Domain\Requests\Models\DriverCompensation;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Compensations\Actions\CalculateDriverCompensationAction;
+use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Documents\Actions\SignInstitutionalDocumentAction;
+use Domain\Compensations\Models\DriverCompensation;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\SupplyInventory;
 use Domain\Workshop\Models\WorkOrderSupplyProvision;
@@ -34,10 +34,10 @@ class WorkflowCoverageSeeder extends Seeder
         DB::transaction(function (): void {
             $hoy = DatabaseSeeder::ahora();
             $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
-            $vicerrector = User::where('email', 'vicerrector@uleam.edu.ec')->firstOrFail();
+            $gerencia = User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail();
             $docente = User::where('email', 'docente@uleam.edu.ec')->firstOrFail();
 
-            // 1. Estados que faltaban: rechazada y autorizada por secretaría (espera vicerrectorado).
+            // 1. Estados que faltaban: rechazada y autorizada por secretaría (espera a la Gerencia Administrativa).
             MobilizationRequest::firstOrCreate(
                 ['travel_reason' => 'DEMO-COBERTURA: solicitud rechazada por falta de unidades disponibles.'],
                 [
@@ -59,7 +59,7 @@ class WorkflowCoverageSeeder extends Seeder
             );
 
             MobilizationRequest::firstOrCreate(
-                ['travel_reason' => 'DEMO-COBERTURA: pasantía externa autorizada por secretaría, pendiente de vicerrectorado.'],
+                ['travel_reason' => 'DEMO-COBERTURA: pasantía externa autorizada por secretaría, pendiente de la Gerencia Administrativa.'],
                 [
                     'requester_id' => $docente->id,
                     'mobilization_type' => 'externa',
@@ -91,7 +91,7 @@ class WorkflowCoverageSeeder extends Seeder
             // 2. Documentos: una orden sin firmar (interna aprobada) y una firmada por autoridad (externa aprobada).
             $this->documento('orden_movilizacion', $secretaria, requestId: $aprobadaInterna);
             $this->documento('orden_movilizacion', $secretaria, requestId: $aprobadaExterna);
-            $this->firmarSiFalta($this->documentoDe('orden_movilizacion', $aprobadaExterna), $vicerrector, 'autoridad');
+            $this->firmarSiFalta($this->documentoDe('orden_movilizacion', $aprobadaExterna), $gerencia, 'autoridad');
 
             $this->documento('hoja_ruta', $secretaria, requestId: $aprobadaExterna);
             $this->documento('hoja_ruta', $secretaria, requestId: $enRuta);

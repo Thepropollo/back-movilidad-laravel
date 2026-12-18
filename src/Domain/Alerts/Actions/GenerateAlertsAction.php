@@ -5,12 +5,13 @@ namespace Domain\Alerts\Actions;
 use Carbon\Carbon;
 use Domain\Alerts\Models\Alert;
 use Domain\Auth\Models\DriverLicense;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\PassengerManifest;
-use Domain\Requests\Models\RouteSheet;
-use Domain\Requests\Models\ServiceStation;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\PassengerManifest;
+use Domain\Trips\Models\RouteSheet;
+use Domain\Fuel\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
+use Domain\Workshop\Models\WorkshopWorkOrder;
 
 class GenerateAlertsAction
 {
@@ -32,8 +33,8 @@ class GenerateAlertsAction
                     key: 'licencia:'.$license->id,
                     type: 'licencia',
                     severity: $exp->isPast() ? 'alta' : 'media',
-                    title: 'Licencia por vencer',
-                    message: $name.' · vence '.$exp->toDateString(),
+                    title: $exp->isPast() ? 'Licencia vencida' : 'Licencia por vencer',
+                    message: $name.($exp->isPast() ? ' · venció ' : ' · vence ').$exp->toDateString(),
                     route: '/app/secretaria/flota/conductores',
                     entityId: $license->id,
                     audience: 'secretaria',
@@ -56,7 +57,7 @@ class GenerateAlertsAction
                     key: 'matricula:'.$doc->id,
                     type: 'matricula',
                     severity: $exp->isPast() ? 'alta' : 'media',
-                    title: 'Documento de vehículo por vencer',
+                    title: $exp->isPast() ? 'Documento de vehículo vencido' : 'Documento de vehículo por vencer',
                     message: ($doc->vehicle?->plate ?? '').' · '.$doc->document_type,
                     route: '/app/secretaria/flota/vehiculos',
                     entityId: $doc->id,
@@ -139,36 +140,36 @@ class GenerateAlertsAction
             );
         }
 
-        foreach (MobilizationRequest::with(['requester.roles', 'requester.role'])->where('status', 'pendiente_rectorado')->get() as $request) {
+        foreach (MobilizationRequest::with(['requester.roles', 'requester.role'])->where('status', 'pendiente_gerencia')->get() as $request) {
             $detail = $this->requestDetail($request, 'Aprobar o rechazar viaje externo');
             $this->upsert(
                 key: 'vic:'.$request->id,
-                type: 'viaje_vicerrector',
+                type: 'viaje_gerencia',
                 severity: 'alta',
                 title: 'Viaje externo por aprobar',
                 message: $this->tripHeadline($request),
-                route: '/app/vicerrector/pendientes',
+                route: '/app/gerencia-administrativa/pendientes',
                 entityId: $request->id,
-                audience: 'vicerrector',
+                audience: 'gerencia_administrativa',
                 detail: $detail,
             );
             $this->upsert(
                 key: 'vic-sec:'.$request->id,
-                type: 'viaje_vicerrector',
+                type: 'viaje_gerencia',
                 severity: 'media',
-                title: 'Externa en Vicerrectorado',
+                title: 'Externa en Gerencia Administrativa',
                 message: $this->tripHeadline($request),
                 route: '/app/secretaria/solicitudes',
                 entityId: $request->id,
                 audience: 'secretaria',
-                detail: $this->requestDetail($request, 'Esperar visto bueno de Vicerrectorado'),
+                detail: $this->requestDetail($request, 'Esperar visto bueno de la Gerencia Administrativa'),
             );
             $this->notifyRequester(
                 $request,
                 'req-vic:'.$request->id,
                 'solicitud_en_tramite',
                 'media',
-                'Su viaje externo espera Vicerrectorado',
+                'Su viaje externo espera a la Gerencia Administrativa',
                 'Secretaría ya autorizó. Falta el visto bueno académico.',
                 'Ver flujo del proceso'
             );
@@ -176,7 +177,7 @@ class GenerateAlertsAction
 
         foreach (
             MobilizationRequest::with(['requester.roles', 'requester.role'])
-                ->whereIn('status', ['autorizada_secretaria', 'aprobado_rectorado'])
+                ->whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia'])
                 ->whereDoesntHave('routeSheet')
                 ->get() as $request
         ) {
@@ -312,6 +313,51 @@ class GenerateAlertsAction
                 audience: 'estudiante',
                 userId: $invite->user_id,
                 detail: $this->requestDetail($invite->request, 'Confirmar o rechazar participación'),
+            );
+        }
+
+        foreach (WorkshopWorkOrder::with('vehicle')->whereNull('exit_date')->get() as $order) {
+            $this->upsert(
+                key: 'ot:'.$order->id,
+                type: 'orden_taller',
+                severity: 'alta',
+                title: 'Orden de taller asignada',
+                message: ($order->vehicle?->plate ?? '').' · '.$order->work_details,
+                route: '/app/mecanico/ordenes',
+                entityId: $order->id,
+                audience: 'mecanico',
+                userId: $order->responsible_mechanic_id,
+                detail: [
+                    'orden' => '#'.$order->id,
+                    'vehiculo' => $order->vehicle?->plate,
+                    'trabajo' => $order->work_details,
+                    'accion' => 'Realizar el trabajo y cerrar la orden',
+                ],
+            );
+        }
+
+        foreach (
+            WorkshopWorkOrder::with(['vehicle', 'responsibleMechanic'])
+                ->where('exit_date', '>=', Carbon::now()->subDays(self::ALERT_LIFETIME_DAYS))
+                ->get() as $order
+        ) {
+            $mechanic = trim(($order->responsibleMechanic?->first_name ?? '').' '.($order->responsibleMechanic?->last_name ?? ''));
+            $this->upsert(
+                key: 'ot-lista:'.$order->id,
+                type: 'orden_taller_cerrada',
+                severity: 'media',
+                title: 'Vehículo listo del taller',
+                message: ($order->vehicle?->plate ?? '').' · '.($order->work_performed ?: 'Orden cerrada'),
+                route: '/app/secretaria/taller',
+                entityId: $order->id,
+                audience: 'secretaria',
+                detail: [
+                    'orden' => '#'.$order->id,
+                    'vehiculo' => $order->vehicle?->plate,
+                    'mecanico' => $mechanic,
+                    'trabajo_realizado' => $order->work_performed,
+                    'accion' => 'Revisar el trabajo antes de asignar la unidad',
+                ],
             );
         }
 

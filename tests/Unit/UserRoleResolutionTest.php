@@ -17,7 +17,7 @@ class UserRoleResolutionTest extends TestCase
         $user->setRelation('roles', collect([$secretaria]));
 
         $this->assertTrue($user->hasRole('jefe_transporte'));
-        $this->assertFalse($user->hasRole('vicerrector'));
+        $this->assertFalse($user->hasRole('gerencia_administrativa'));
     }
 
     public function test_role_permissions_are_the_union_of_loaded_roles(): void
@@ -38,10 +38,10 @@ class UserRoleResolutionTest extends TestCase
         $next = RoleCatalog::replacePrimaryRole(
             ['docente', 'responsable_facultad'],
             'solicitante',
-            'vicerrector'
+            'gerencia_administrativa'
         );
 
-        $this->assertSame(['responsable_facultad', 'vicerrector'], $next);
+        $this->assertSame(['responsable_facultad', 'gerencia_administrativa'], $next);
     }
 
     public function test_public_registration_has_only_the_least_privileged_role(): void

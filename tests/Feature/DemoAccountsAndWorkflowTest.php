@@ -21,7 +21,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
     private const ACCOUNTS = [
         'secretaria@uleam.edu.ec' => ['secretaria'],
         'docente@uleam.edu.ec' => ['docente'],
-        'vicerrector@uleam.edu.ec' => ['vicerrector'],
+        'gerencia@uleam.edu.ec' => ['gerencia_administrativa'],
         'conductor1@uleam.edu.ec' => ['conductor'],
         'mecanico@uleam.edu.ec' => ['mecanico'],
         'conductor.mecanico@uleam.edu.ec' => ['conductor', 'mecanico'],
@@ -139,6 +139,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
             ->json('work_order');
 
         $this->patchJson("/api/ordenes-taller/{$workOrder['id']}/cerrar", [
+            'trabajo_realizado' => 'Se reemplazó el componente defectuoso.',
             'insumos_utilizados' => [],
         ])->assertOk();
 
@@ -159,7 +160,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
             ->assertJsonPath('request.status', 'aprobada');
     }
 
-    public function test_flujo_externo_pasa_por_vicerrectorado_y_dual_acepta(): void
+    public function test_flujo_externo_pasa_por_gerencia_y_dual_acepta(): void
     {
         $this->actingAsEmail('decano@uleam.edu.ec');
         $requestId = $this->postJson('/api/solicitudes', $this->tripPayload('externa', 'QUITO PRUEBA EXTERNA'))
@@ -170,14 +171,14 @@ class DemoAccountsAndWorkflowTest extends TestCase
         $this->patchJson("/api/solicitudes/{$requestId}/autorizar-secretaria", [
             'action' => 'approve',
         ])->assertOk()
-            ->assertJsonPath('request.status', 'pendiente_rectorado');
+            ->assertJsonPath('request.status', 'pendiente_gerencia');
 
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
         $this->getJson('/api/solicitudes')->assertOk()->assertJsonFragment(['id' => $requestId]);
-        $this->patchJson("/api/solicitudes/{$requestId}/aprobar-rectorado", [
+        $this->patchJson("/api/solicitudes/{$requestId}/aprobar-gerencia", [
             'action' => 'approve',
         ])->assertOk()
-            ->assertJsonPath('request.status', 'aprobado_rectorado');
+            ->assertJsonPath('request.status', 'aprobado_gerencia');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
         $drivers = collect($this->getJson('/api/drivers')->assertOk()->json());
@@ -256,15 +257,15 @@ class DemoAccountsAndWorkflowTest extends TestCase
             ->assertJsonPath('work_order.responsible_mechanic_id', $mechanic->id);
     }
 
-    public function test_secretaria_rechaza_y_vicerrector_no_puede_aprobar_interna(): void
+    public function test_secretaria_rechaza_y_gerencia_administrativa_no_puede_aprobar_interna(): void
     {
         $this->actingAsEmail('docente@uleam.edu.ec');
         $requestId = $this->postJson('/api/solicitudes', $this->tripPayload('interna', 'CHONE RECHAZO'))
             ->assertCreated()
             ->json('request.id');
 
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
-        $this->patchJson("/api/solicitudes/{$requestId}/aprobar-rectorado")
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
+        $this->patchJson("/api/solicitudes/{$requestId}/aprobar-gerencia")
             ->assertStatus(400);
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');

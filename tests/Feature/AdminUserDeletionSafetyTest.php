@@ -6,8 +6,8 @@ use Database\Seeders\PermissionSeeder;
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\RouteSheet;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ class AdminUserDeletionSafetyTest extends TestCase
         parent::setUp();
 
         // La autorización de admin/usuarios y admin/roles se resuelve por la matriz rol × permiso.
-        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'] as $name) {
+        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'gerencia_administrativa', 'estudiante'] as $name) {
             Role::query()->firstOrCreate(['name' => $name], ['description' => 'Test role']);
         }
         $this->seed(PermissionSeeder::class);

@@ -6,10 +6,10 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Domain\Auth\Actions\CreateInitialSecretariatUserAction;
-use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Requests\Models\GeneratedDocument;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Support\CommunicationNumber;
+use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
+use Domain\Documents\Models\GeneratedDocument;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Support\CommunicationNumber;
 use Illuminate\Support\Facades\DB;
 
 Artisan::command('inspire', function () {
@@ -108,7 +108,7 @@ Artisan::command('app:create-superuser', function () {
         return Command::FAILURE;
     }
 
-    $roles = ['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'];
+    $roles = ['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'gerencia_administrativa', 'estudiante'];
     $user = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $roles) {
         $user = \Domain\Auth\Models\User::create($data + ['faculty_institution' => 'Demo', 'is_active' => true]);
         $user->syncRoleNames($roles, 'secretaria');

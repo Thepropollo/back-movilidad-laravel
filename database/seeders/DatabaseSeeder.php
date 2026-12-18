@@ -9,14 +9,14 @@ use Domain\Auth\Models\DriverLicense;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\SystemLog;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\ChecklistInventoryComponent;
-use Domain\Requests\Models\DeliveryReceptionAct;
-use Domain\Requests\Models\FuelOrder;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\PassengerManifest;
-use Domain\Requests\Models\RateConfiguration;
-use Domain\Requests\Models\RouteSheet;
-use Domain\Requests\Models\ServiceStation;
+use Domain\Workshop\Models\ChecklistInventoryComponent;
+use Domain\Workshop\Models\DeliveryReceptionAct;
+use Domain\Fuel\Models\FuelOrder;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\PassengerManifest;
+use Domain\Compensations\Models\RateConfiguration;
+use Domain\Trips\Models\RouteSheet;
+use Domain\Fuel\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Domain\Workshop\Models\SupplyInventory;
@@ -48,12 +48,12 @@ class DatabaseSeeder extends Seeder
             ['name' => 'supervisor_transporte', 'description' => 'Supervisor/a de sección transporte: firma la orden de revisión mecánica.'],
             ['name' => 'docente', 'description' => 'Docente / tutor que solicita movilizaciones.'],
             ['name' => 'responsable_facultad', 'description' => 'Autoridad de facultad que supervisa solicitudes de su unidad.'],
-            ['name' => 'vicerrector', 'description' => 'Aprueba viajes externos tras autorización de secretaría.'],
+            ['name' => 'gerencia_administrativa', 'description' => 'Aprueba viajes externos tras autorización de secretaría.'],
             ['name' => 'estudiante', 'description' => 'Estudiante participante en viajes académicos.'],
             ['name' => 'administrador', 'description' => 'Administrador del sistema: gestiona usuarios, roles y bloqueo de cuentas.'],
             // Aliases legacy (compatibilidad)
             ['name' => 'solicitante', 'description' => 'Alias legacy de docente.'],
-            ['name' => 'rector', 'description' => 'Alias legacy de vicerrector.'],
+            ['name' => 'rector', 'description' => 'Alias legacy de la Gerencia Administrativa.'],
             ['name' => 'jefe_transporte', 'description' => 'Alias legacy de secretaria.'],
             ['name' => 'chofer', 'description' => 'Alias legacy de conductor.'],
             ['name' => 'pasajero', 'description' => 'Alias legacy de estudiante.'],
@@ -124,23 +124,23 @@ class DatabaseSeeder extends Seeder
             $attach($legacySec, ['secretaria']);
         }
 
-        $vicerrectorRole = Role::where('name', 'vicerrector')->first();
-        $vicerrector = User::firstOrCreate(
-            ['email' => 'vicerrector@uleam.edu.ec'],
+        $gerenciaRole = Role::where('name', 'gerencia_administrativa')->first();
+        $gerencia = User::firstOrCreate(
+            ['email' => 'gerencia@uleam.edu.ec'],
             [
                 'national_id' => '1399000003',
                 'first_name' => 'Martha Sofía',
-                'last_name' => 'Mendoza (Vicerrectora)',
+                'last_name' => 'Mendoza (Gerencia Administrativa)',
                 'password' => Hash::make('password'),
-                'faculty_institution' => 'VICERRECTORADO',
-                'role_id' => $vicerrectorRole?->id,
+                'faculty_institution' => 'GERENCIA ADMINISTRATIVA',
+                'role_id' => $gerenciaRole?->id,
             ]
         );
-        $attach($vicerrector, ['vicerrector']);
+        $attach($gerencia, ['gerencia_administrativa']);
 
         $legacyVic = User::where('email', 'rector@test.com')->first();
         if ($legacyVic) {
-            $attach($legacyVic, ['vicerrector']);
+            $attach($legacyVic, ['gerencia_administrativa']);
         }
 
         $conductorRole = Role::where('name', 'conductor')->first();
@@ -443,12 +443,14 @@ class DatabaseSeeder extends Seeder
                     'mobilization_type' => 'externa',
                     'origin' => 'MANTA',
                     'departure_date' => self::ahora()->addDay()->toDateString(),
+                    'departure_time' => '07:00:00',
+                    'return_time' => '17:00:00',
                     'created_at' => self::ahora()->subDays(2),
                     'return_date' => self::ahora()->addDays(4)->toDateString(),
                     'estimated_days' => 3,
                     'projected_cost' => 240.00,
                     'status' => 'aprobada',
-                    'rectorate_approver_id' => $vicerrector->id,
+                    'management_approver_id' => $gerencia->id,
                 ]
             );
 
@@ -459,7 +461,7 @@ class DatabaseSeeder extends Seeder
                     'vehicle_id' => $vehicle->id,
                     'driver_id' => $driver->id,
                     'transport_chief_id' => $jefe->id,
-                    'initial_mileage' => null,
+                    'initial_mileage' => 10000,
                     'final_mileage' => null,
                     'trip_status' => 'programado',
                 ]
@@ -561,12 +563,14 @@ class DatabaseSeeder extends Seeder
                     'mobilization_type' => 'externa',
                     'origin' => 'MANTA',
                     'departure_date' => $twoDaysAgo->toDateString(),
+                    'departure_time' => '07:00:00',
+                    'return_time' => '17:00:00',
                     'created_at' => $twoDaysAgo->copy()->subDays(4),
                     'return_date' => $today->toDateString(),
                     'estimated_days' => 3,
                     'projected_cost' => 160.00,
                     'status' => 'aprobada',
-                    'rectorate_approver_id' => $vicerrector->id,
+                    'management_approver_id' => $gerencia->id,
                 ]
             );
 
@@ -621,7 +625,7 @@ class DatabaseSeeder extends Seeder
             SystemLog::firstOrCreate(
                 ['action' => 'APROBÓ_SOLICITUD: Manta -> QUITO (ID #1)'],
                 [
-                    'user_id' => $vicerrector->id,
+                    'user_id' => $gerencia->id,
                     'affected_table' => 'mobilization_requests',
                     'record_id' => $req->id,
                     'ip_address' => '192.168.10.15',
@@ -712,14 +716,14 @@ class DatabaseSeeder extends Seeder
             'conductor' => 'Conductor institucional',
             'mecanico' => 'Mecánico de flota',
             'docente' => 'Docente',
-            'vicerrector' => 'Vicerrector',
+            'gerencia_administrativa' => 'Gerencia Administrativa',
         ];
         User::whereNull('job_title')->with('role')->get()->each(
             fn (User $user) => $user->update(['job_title' => $cargos[$user->role?->name] ?? 'Usuario institucional'])
         );
 
         MobilizationRequest::whereNull('communication_number')->orderBy('id')->get()->each(
-            fn (MobilizationRequest $request) => \Domain\Requests\Support\CommunicationNumber::assignIfBlank($request)
+            fn (MobilizationRequest $request) => \Domain\Solicitudes\Support\CommunicationNumber::assignIfBlank($request)
         );
     }
 
@@ -735,8 +739,8 @@ class DatabaseSeeder extends Seeder
             ['email' => 'secretaria3@uleam.edu.ec', 'national_id' => '1399000102', 'first_name' => 'José Luis', 'last_name' => 'Palma (Secretaría)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['secretaria']],
             ['email' => 'docente2@uleam.edu.ec', 'national_id' => '1399000103', 'first_name' => 'María Fernanda', 'last_name' => 'Castro (Docente)', 'faculty' => 'FACULTAD DE CIENCIAS DE LA EDUCACIÓN', 'roles' => ['docente']],
             ['email' => 'docente3@uleam.edu.ec', 'national_id' => '1399000104', 'first_name' => 'Pedro Javier', 'last_name' => 'Almeida (Docente)', 'faculty' => 'FACULTAD DE INGENIERÍA', 'roles' => ['docente']],
-            ['email' => 'vicerrector2@uleam.edu.ec', 'national_id' => '1399000105', 'first_name' => 'Carlos Eduardo', 'last_name' => 'Bravo (Vicerrector)', 'faculty' => 'VICERRECTORADO', 'roles' => ['vicerrector']],
-            ['email' => 'vicerrector3@uleam.edu.ec', 'national_id' => '1399000106', 'first_name' => 'Lucía Beatriz', 'last_name' => 'Navarrete (Vicerrectora)', 'faculty' => 'VICERRECTORADO', 'roles' => ['vicerrector']],
+            ['email' => 'gerencia2@uleam.edu.ec', 'national_id' => '1399000105', 'first_name' => 'Carlos Eduardo', 'last_name' => 'Bravo (Gerencia Administrativa)', 'faculty' => 'GERENCIA ADMINISTRATIVA', 'roles' => ['gerencia_administrativa']],
+            ['email' => 'gerencia3@uleam.edu.ec', 'national_id' => '1399000106', 'first_name' => 'Lucía Beatriz', 'last_name' => 'Navarrete (Gerencia Administrativa)', 'faculty' => 'GERENCIA ADMINISTRATIVA', 'roles' => ['gerencia_administrativa']],
             ['email' => 'conductor2@uleam.edu.ec', 'national_id' => '1399000107', 'first_name' => 'Miguel Ángel', 'last_name' => 'Santos (Conductor)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['conductor'], 'driver' => true],
             ['email' => 'conductor3@uleam.edu.ec', 'national_id' => '1399000108', 'first_name' => 'Rosa Isabel', 'last_name' => 'Chávez (Conductora)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['conductor'], 'driver' => true],
             ['email' => 'mecanico2@uleam.edu.ec', 'national_id' => '1399000109', 'first_name' => 'Jorge Luis', 'last_name' => 'Pincay (Mecánico)', 'faculty' => 'DIRECCIÓN DE TRANSPORTE Y MOVILIDAD', 'roles' => ['mecanico']],

@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "Sistema de Gestión de Transporte y Movilización Institucional - ULEAM",
-        "description": "# API del Sistema de Gestión de Transporte y Flota Institucional (ULEAM)\n\nBienvenido a la documentación oficial e interactiva de la API REST del Sistema de Transporte de la Universidad Laica Eloy Alfaro de Manabí (ULEAM), impulsada por **Scalar**.\n\n---\n\n## 🏛️ Propósito y Alcance\nEsta plataforma automatiza el ciclo integral de transporte universitario, desde la solicitud docente hasta la liquidación final de viáticos y auditoría técnica:\n1. **Gestión de Solicitudes:** Movilizaciones académicas internas (dentro de la provincia) y externas (nacionales).\n2. **Flujo de Autorizaciones:** Filtro por Secretaría/Jefatura de Transporte y Vicerrectorado Académico/Rectorado.\n3. **Planificación y Asignación:** Generación de hojas de ruta, asignación de choferes, vehículos y agenda operativa.\n4. **Inspecciones y Mantenimiento Técnico:** Checklist digital de componentes, neumáticos, actas de entrega/recepción en garita y órdenes de taller.\n5. **Combustible:** Convenios con estaciones de servicio y órdenes de abastecimiento con código de validación.\n6. **Liquidación y Viáticos:** Cálculo transparente de horas extras y subsistencias bajo normativa institucional.\n7. **Documentos Oficiales y registro de firma de aplicación (Ed25519 con Sodium disponible; fallback HMAC usando APP_KEY):** Trazabilidad documental con sellos de tiempo, firmas criptográficas SHA-256 e interoperabilidad de códigos de calidad (PST-01-F-003, PST-01-F-006, PST-01-F-004.1, PST-01-F-003-OT, PAM-04-F-007).\n\n---\n\n## 🔐 Autenticación y Seguridad\nLa API utiliza **Laravel Sanctum** para autenticación mediante Bearer Tokens.\n- Para autenticarse, envíe una petición `POST /api/login` con sus credenciales.\n- En las peticiones posteriores, incluya la cabecera HTTP:\n  ```http\n  Authorization: Bearer <tu_token_aqui>\n  Accept: application/json\n  ```\n\n### Cuentas Semilla de Prueba (Entorno de Desarrollo)\n| Rol | Correo Institucional | Contraseña | Responsabilidad |\n| :--- | :--- | :--- | :--- |\n| **Secretaría / Admin** | `secretaria@uleam.edu.ec` | `password` | Autorizaciones, hojas de ruta, choferes, flota, combustible y compensaciones. |\n| **Docente / Solicitante** | `docente@uleam.edu.ec` | `password` | Creación de solicitudes, manifiesto de estudiantes y seguimiento. |\n| **Vicerrectorado** | `vicerrector@uleam.edu.ec` | `password` | Aprobación de viajes externos a escala nacional. |\n| **Conductor / Chofer** | `conductor@uleam.edu.ec` | `password` | Aceptación de viajes, registro de paradas, novedad en ruta y viáticos. |\n| **Mecánico de Patio** | `mecanico@uleam.edu.ec` | `password` | Inspecciones pre-operacionales, actas garita y órdenes de mantenimiento. |\n| **Facultad** | `facultad@uleam.edu.ec` | `password` | Supervisión de movilizaciones adscritas a la unidad académica. |\n| **Estudiante** | `estudiante@uleam.edu.ec` | `password` | Confirmación de participación como pasajero. |\n La firma se guarda como metadato separado y no queda embebida ni certificada por una autoridad en el PDF.",
+        "description": "# API del Sistema de Gestión de Transporte y Flota Institucional (ULEAM)\n\nBienvenido a la documentación oficial e interactiva de la API REST del Sistema de Transporte de la Universidad Laica Eloy Alfaro de Manabí (ULEAM), impulsada por **Scalar**.\n\n---\n\n## 🏛️ Propósito y Alcance\nEsta plataforma automatiza el ciclo integral de transporte universitario, desde la solicitud docente hasta la liquidación final de viáticos y auditoría técnica:\n1. **Gestión de Solicitudes:** Movilizaciones académicas internas (dentro de la provincia) y externas (nacionales).\n2. **Flujo de Autorizaciones:** Filtro por Secretaría/Jefatura de Transporte y Gerencia Administrativa.\n3. **Planificación y Asignación:** Generación de hojas de ruta, asignación de choferes, vehículos y agenda operativa.\n4. **Inspecciones y Mantenimiento Técnico:** Checklist digital de componentes, neumáticos, actas de entrega/recepción en garita y órdenes de taller.\n5. **Combustible:** Convenios con estaciones de servicio y órdenes de abastecimiento con código de validación.\n6. **Liquidación y Viáticos:** Cálculo transparente de horas extras y subsistencias bajo normativa institucional.\n7. **Documentos Oficiales y registro de firma de aplicación (Ed25519 con Sodium disponible; fallback HMAC usando APP_KEY):** Trazabilidad documental con sellos de tiempo, firmas criptográficas SHA-256 e interoperabilidad de códigos de calidad (PST-01-F-003, PST-01-F-006, PST-01-F-004.1, PST-01-F-003-OT, PAM-04-F-007).\n\n---\n\n## 🔐 Autenticación y Seguridad\nLa API utiliza **Laravel Sanctum** para autenticación mediante Bearer Tokens.\n- Para autenticarse, envíe una petición `POST /api/login` con sus credenciales.\n- En las peticiones posteriores, incluya la cabecera HTTP:\n  ```http\n  Authorization: Bearer <tu_token_aqui>\n  Accept: application/json\n  ```\n\n### Cuentas Semilla de Prueba (Entorno de Desarrollo)\n| Rol | Correo Institucional | Contraseña | Responsabilidad |\n| :--- | :--- | :--- | :--- |\n| **Secretaría / Admin** | `secretaria@uleam.edu.ec` | `password` | Autorizaciones, hojas de ruta, choferes, flota, combustible y compensaciones. |\n| **Docente / Solicitante** | `docente@uleam.edu.ec` | `password` | Creación de solicitudes, manifiesto de estudiantes y seguimiento. |\n| **Vicerrectorado** | `gerencia@uleam.edu.ec` | `password` | Aprobación de viajes externos a escala nacional. |\n| **Conductor / Chofer** | `conductor@uleam.edu.ec` | `password` | Aceptación de viajes, registro de paradas, novedad en ruta y viáticos. |\n| **Mecánico de Patio** | `mecanico@uleam.edu.ec` | `password` | Inspecciones pre-operacionales, actas garita y órdenes de mantenimiento. |\n| **Facultad** | `facultad@uleam.edu.ec` | `password` | Supervisión de movilizaciones adscritas a la unidad académica. |\n| **Estudiante** | `estudiante@uleam.edu.ec` | `password` | Confirmación de participación como pasajero. |\n La firma se guarda como metadato separado y no queda embebida ni certificada por una autoridad en el PDF.",
         "version": "1.0.0",
         "contact": {
             "name": "Dirección de Transporte y Mantenimiento - ULEAM",
@@ -650,14 +650,14 @@
                 }
             }
         },
-        "/api/solicitudes/{id}/aprobar-rectorado": {
+        "/api/solicitudes/{id}/aprobar-gerencia": {
             "patch": {
                 "tags": [
                     "Solicitudes de Movilización"
                 ],
-                "summary": "Aprobación superior por Vicerrectorado / Rectorado",
+                "summary": "Aprobación superior por la Gerencia Administrativa",
                 "description": "Requisito mandatorio para solicitudes de tipo 'externa' (viajes fuera de Manabí).",
-                "operationId": "patch_api_solicitudes_id_aprobar-rectorado",
+                "operationId": "patch_api_solicitudes_id_aprobar-gerencia",
                 "responses": {
                     "200": {
                         "description": "Operación exitosa",
@@ -917,7 +917,7 @@
                     "Participantes y Pasajeros"
                 ],
                 "summary": "Invitaciones recibidas por el estudiante autenticado",
-                "description": "El estudiante visualiza los viajes a los cuales ha sido convocado por sus docentes.",
+                "description": "El estudiante visualiza los viajes a los cuales ha sido convocado por sus docentes.\n\nRespuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre todo el alcance del usuario: total, pendientes, aceptadas, rechazadas.",
                 "operationId": "get_api_mis-invitaciones",
                 "responses": {
                     "200": {
@@ -950,6 +950,26 @@
                 "security": [
                     {
                         "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Página (por defecto 1)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Filas por página, máx. 100 (por defecto 10)",
+                        "schema": {
+                            "type": "integer"
+                        }
                     }
                 ]
             }
@@ -2001,7 +2021,7 @@
                     "Flota y Conductores"
                 ],
                 "summary": "Historial de viajes del conductor o visión integral para secretaría",
-                "description": "Historial de viajes del conductor o visión integral para secretaría",
+                "description": "Historial de viajes del conductor o visión integral para secretaría\n\nRespuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre todo el alcance del usuario: total, pendientes, aceptados, rechazados, en_ruta.",
                 "operationId": "get_api_mis-viajes",
                 "responses": {
                     "200": {
@@ -2034,6 +2054,52 @@
                 "security": [
                     {
                         "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Página (por defecto 1)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Filas por página, máx. 100 (por defecto 10)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "activos",
+                        "in": "query",
+                        "required": false,
+                        "description": "1 = solo registros pendientes o en curso",
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "por_reasignar",
+                        "in": "query",
+                        "required": false,
+                        "description": "1 = asignaciones pendientes o rechazadas",
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
                     }
                 ]
             }
@@ -2493,7 +2559,7 @@
                     "Combustible y Estaciones"
                 ],
                 "summary": "Órdenes de combustible asignadas al conductor autenticado",
-                "description": "Órdenes de combustible asignadas al conductor autenticado",
+                "description": "Órdenes de combustible asignadas al conductor autenticado\n\nRespuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre todo el alcance del usuario: total, emitidas, despachadas, galones.",
                 "operationId": "get_api_mis-ordenes-combustible",
                 "responses": {
                     "200": {
@@ -2526,6 +2592,39 @@
                 "security": [
                     {
                         "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Página (por defecto 1)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Filas por página, máx. 100 (por defecto 10)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "activos",
+                        "in": "query",
+                        "required": false,
+                        "description": "1 = solo registros pendientes o en curso",
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                0,
+                                1
+                            ]
+                        }
                     }
                 ]
             }
@@ -2778,7 +2877,7 @@
                     "Compensaciones y Viáticos"
                 ],
                 "summary": "Historial de compensaciones del chofer autenticado",
-                "description": "Historial de compensaciones del chofer autenticado",
+                "description": "Historial de compensaciones del chofer autenticado\n\nRespuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre todo el alcance del usuario: total_payout, pendientes, aceptados, disputa.",
                 "operationId": "get_api_mis-compensaciones",
                 "responses": {
                     "200": {
@@ -2811,6 +2910,26 @@
                 "security": [
                     {
                         "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Página (por defecto 1)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Filas por página, máx. 100 (por defecto 10)",
+                        "schema": {
+                            "type": "integer"
+                        }
                     }
                 ]
             }
@@ -3519,49 +3638,6 @@
                         }
                     }
                 }
-            }
-        },
-        "/api/insumos": {
-            "get": {
-                "tags": [
-                    "Taller y Garita"
-                ],
-                "summary": "Inventario de repuestos, lubricantes y consumibles de taller",
-                "description": "Inventario de repuestos, lubricantes y consumibles de taller",
-                "operationId": "get_api_insumos",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
             }
         },
         "/api/mecanicos": {
@@ -4968,6 +5044,191 @@
                 ]
             }
         },
+        "/api/categorias-consumo": {
+            "get": {
+                "tags": [
+                    "Categorías de consumo"
+                ],
+                "summary": "Listar categorías de consumo",
+                "description": "Listar categorías de consumo",
+                "operationId": "get_api_categorias_consumo",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Categorías de consumo"
+                ],
+                "summary": "Crear categoría de consumo",
+                "description": "Crear categoría de consumo",
+                "operationId": "post_api_categorias_consumo",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "name",
+                                    "km_per_gallon"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Camioneta"
+                                    },
+                                    "km_per_gallon": {
+                                        "type": "number",
+                                        "example": 32
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/categorias-consumo/{id}": {
+            "put": {
+                "tags": [
+                    "Categorías de consumo"
+                ],
+                "summary": "Actualizar categoría de consumo",
+                "description": "Actualizar categoría de consumo",
+                "operationId": "put_api_categorias_consumo_id",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "name",
+                                    "km_per_gallon"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "example": "Camioneta"
+                                    },
+                                    "km_per_gallon": {
+                                        "type": "number",
+                                        "example": 32
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
+            }
+        },
         "/api/tarifas": {
             "get": {
                 "tags": [
@@ -5139,13 +5400,84 @@
                 ]
             }
         },
+        "/api/tarifas/{id}/estado": {
+            "patch": {
+                "tags": [
+                    "Tarifas Institucionales"
+                ],
+                "summary": "Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)",
+                "description": "Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)",
+                "operationId": "patch_api_tarifas_id_estado",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "is_active"
+                                ],
+                                "properties": {
+                                    "is_active": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/usuarios": {
             "get": {
                 "tags": [
                     "Administración Maestra"
                 ],
                 "summary": "CRUD: Listar usuarios con paginación y búsqueda",
-                "description": "CRUD: Listar usuarios con paginación y búsqueda",
+                "description": "CRUD: Listar usuarios con paginación y búsqueda\n\nRespuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre todo el alcance del usuario: total, activos.",
                 "operationId": "get_api_admin_usuarios",
                 "responses": {
                     "200": {
@@ -5182,24 +5514,61 @@
                 ],
                 "parameters": [
                     {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Página (por defecto 1)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "required": false,
+                        "description": "Filas por página, máx. 100 (por defecto 10)",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "name": "search",
                         "in": "query",
+                        "required": false,
+                        "description": "Nombre, correo o cédula",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "role",
+                        "in": "query",
+                        "required": false,
+                        "description": "Nombre del rol",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "description": "Estado de la cuenta",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "activos",
+                                "bloqueados"
+                            ]
                         }
                     },
                     {
                         "name": "faculty",
                         "in": "query",
+                        "required": false,
+                        "description": "Facultad o dependencia",
                         "schema": {
                             "type": "string"
-                        }
-                    },
-                    {
-                        "name": "page",
-                        "in": "query",
-                        "schema": {
-                            "type": "integer"
                         }
                     }
                 ]
@@ -5648,913 +6017,6 @@
                 ]
             }
         },
-        "/api/admin/vehiculos": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Listado maestro de vehículos",
-                "description": "CRUD: Listado maestro de vehículos",
-                "operationId": "get_api_admin_vehiculos",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Crear vehículo en inventario",
-                "description": "CRUD: Crear vehículo en inventario",
-                "operationId": "post_api_admin_vehiculos",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/vehiculos/{vehiculo}": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Detalle de vehículo",
-                "description": "CRUD: Detalle de vehículo",
-                "operationId": "get_api_admin_vehiculos_vehiculo",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "vehiculo",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "put": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar vehículo",
-                "description": "CRUD: Actualizar vehículo",
-                "operationId": "put_api_admin_vehiculos_vehiculo",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "vehiculo",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "delete": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Dar de baja vehículo",
-                "description": "CRUD: Dar de baja vehículo",
-                "operationId": "delete_api_admin_vehiculos_vehiculo",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "vehiculo",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "patch": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar vehículo",
-                "description": "CRUD: Actualizar vehículo",
-                "operationId": "put_api_admin_vehiculos_vehiculoPatch",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "vehiculo",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            }
-        },
-        "/api/admin/choferes": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Listado maestro de choferes",
-                "description": "CRUD: Listado maestro de choferes",
-                "operationId": "get_api_admin_choferes",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Registrar chofer en plantilla",
-                "description": "CRUD: Registrar chofer en plantilla",
-                "operationId": "post_api_admin_choferes",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/choferes/{chofere}": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Detalle de chofer",
-                "description": "CRUD: Detalle de chofer",
-                "operationId": "get_api_admin_choferes_chofere",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "chofere",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "put": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar chofer",
-                "description": "CRUD: Actualizar chofer",
-                "operationId": "put_api_admin_choferes_chofere",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "chofere",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "delete": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Eliminar o desactivar chofer",
-                "description": "CRUD: Eliminar o desactivar chofer",
-                "operationId": "delete_api_admin_choferes_chofere",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "chofere",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            },
-            "patch": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar chofer",
-                "description": "CRUD: Actualizar chofer",
-                "operationId": "put_api_admin_choferes_choferePatch",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "chofere",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            }
-        },
-        "/api/admin/estaciones": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Listado de estaciones con convenio",
-                "description": "CRUD: Listado de estaciones con convenio",
-                "operationId": "get_api_admin_estaciones",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Registrar convenio con estación",
-                "description": "CRUD: Registrar convenio con estación",
-                "operationId": "post_api_admin_estaciones",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/estaciones/{id}": {
-            "put": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar datos de convenio de estación",
-                "description": "CRUD: Actualizar datos de convenio de estación",
-                "operationId": "put_api_admin_estaciones_id",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            }
-        },
-        "/api/admin/estaciones/{id}/toggle-convenio": {
-            "patch": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Activar o suspender convenio con estación",
-                "description": "CRUD: Activar o suspender convenio con estación",
-                "operationId": "patch_api_admin_estaciones_id_toggle-convenio",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            }
-        },
-        "/api/admin/tarifas": {
-            "get": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Catálogo de tarifas",
-                "description": "CRUD: Catálogo de tarifas",
-                "operationId": "get_api_admin_tarifas",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Crear tarifa",
-                "description": "CRUD: Crear tarifa",
-                "operationId": "post_api_admin_tarifas",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/api/admin/tarifas/{id}": {
-            "put": {
-                "tags": [
-                    "Administración Maestra"
-                ],
-                "summary": "CRUD: Actualizar tarifa",
-                "description": "CRUD: Actualizar tarifa",
-                "operationId": "put_api_admin_tarifas_id",
-                "responses": {
-                    "200": {
-                        "description": "Operación exitosa",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseSuccess"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "No autenticado o token inválido"
-                    },
-                    "403": {
-                        "description": "Permisos insuficientes para este recurso"
-                    },
-                    "422": {
-                        "description": "Error de validación en los parámetros enviados",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiResponseError"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ]
-            }
-        },
         "/api/documentos/{id}/vista-previa": {
             "get": {
                 "tags": [
@@ -6594,6 +6056,332 @@
                         }
                     }
                 ]
+            }
+        },
+        "/api/insumos": {
+            "get": {
+                "tags": [
+                    "Taller y Garita"
+                ],
+                "summary": "Inventario de repuestos, lubricantes y consumibles de taller",
+                "description": "Inventario de repuestos, lubricantes y consumibles de taller",
+                "operationId": "get_api_insumos",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "stock",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "ok",
+                                "bajo",
+                                "agotado"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "aceite",
+                                "filtro",
+                                "freno",
+                                "otro"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 100
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/insumos/ingresos": {
+            "post": {
+                "tags": [
+                    "Taller y Garita"
+                ],
+                "summary": "Registrar un ingreso de materiales (varios por tanda)",
+                "description": "Cada línea suma stock a un material existente (supply_id) o crea uno nuevo (supply_name y measurement_unit).",
+                "operationId": "post_api_insumos_ingresos",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "items"
+                                ],
+                                "properties": {
+                                    "reference": {
+                                        "type": "string",
+                                        "example": "Factura 001"
+                                    },
+                                    "items": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "quantity"
+                                            ],
+                                            "properties": {
+                                                "supply_id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "supply_name": {
+                                                    "type": "string"
+                                                },
+                                                "measurement_unit": {
+                                                    "type": "string"
+                                                },
+                                                "quantity": {
+                                                    "type": "integer",
+                                                    "example": 5
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/insumos/{id}/movimientos": {
+            "get": {
+                "tags": [
+                    "Taller y Garita"
+                ],
+                "summary": "Entradas y salidas de un material",
+                "description": "Entradas y salidas de un material",
+                "operationId": "get_api_insumos_id_movimientos",
+                "responses": {
+                    "200": {
+                        "description": "Operación exitosa",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseSuccess"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado o token inválido"
+                    },
+                    "403": {
+                        "description": "Permisos insuficientes para este recurso"
+                    },
+                    "422": {
+                        "description": "Error de validación en los parámetros enviados",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiResponseError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "ingreso",
+                                "salida"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/hojas-ruta/{id}/posicion": {
+            "post": {
+                "tags": [
+                    "Monitoreo y Evaluaciones"
+                ],
+                "summary": "Reportar la posición actual del viaje en curso",
+                "description": "La envía el conductor asignado. Solo se conserva la última posición.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "latitude",
+                                    "longitude"
+                                ],
+                                "properties": {
+                                    "latitude": {
+                                        "type": "number"
+                                    },
+                                    "longitude": {
+                                        "type": "number"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Posición guardada"
+                    },
+                    "401": {
+                        "description": "No autenticado"
+                    },
+                    "403": {
+                        "description": "La hoja de ruta no es del conductor"
+                    },
+                    "422": {
+                        "description": "Datos inválidos o viaje no en curso"
+                    }
+                }
             }
         }
     },

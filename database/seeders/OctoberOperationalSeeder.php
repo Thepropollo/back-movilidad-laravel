@@ -8,14 +8,14 @@ use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\DriverLicense;
 use Domain\Auth\Models\Role;
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\FuelOrder;
-use Domain\Requests\Models\MobilizationRequest;
-use Domain\Requests\Models\PassengerManifest;
-use Domain\Requests\Models\RouteSheet;
-use Domain\Requests\Models\RouteSheetStop;
-use Domain\Requests\Models\ServiceStation;
-use Domain\Requests\Models\TripEvaluation;
-use Domain\Requests\Support\RequestWorkflow;
+use Domain\Fuel\Models\FuelOrder;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\PassengerManifest;
+use Domain\Trips\Models\RouteSheet;
+use Domain\Trips\Models\RouteSheetStop;
+use Domain\Fuel\Models\ServiceStation;
+use Domain\Trips\Models\TripEvaluation;
+use Domain\Solicitudes\Support\RequestWorkflow;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\SupplyInventory;
@@ -48,7 +48,7 @@ class OctoberOperationalSeeder extends Seeder
 
         DB::transaction(function (): void {
             $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->first();
-            $vicerrector = User::where('email', 'vicerrector@uleam.edu.ec')->first();
+            $gerencia = User::where('email', 'gerencia@uleam.edu.ec')->first();
             $mecanico = User::where('email', 'mecanico@uleam.edu.ec')->first();
             $docenteInformatica = User::where('email', 'docente@uleam.edu.ec')->first();
             $decano = User::where('email', 'decano@uleam.edu.ec')->first();
@@ -157,9 +157,14 @@ class OctoberOperationalSeeder extends Seeder
                     ]
                 );
                 $userChofer->syncRoleNames(['conductor'], 'conductor');
-                $choferes[] = Driver::firstOrCreate(
+                $choferes[] = $chofer = Driver::firstOrCreate(
                     ['user_id' => $userChofer->id],
                     ['contract_type' => $contrato, 'is_available' => false]
+                );
+                // La orden de movilización exige tipo de licencia del chofer.
+                DriverLicense::firstOrCreate(
+                    ['driver_id' => $chofer->id],
+                    ['license_type' => 'C', 'current_points' => 30, 'expiration_date' => now()->addYears(5)->toDateString()]
                 );
             }
             [$conductor1, $conductor2] = $choferes;
@@ -474,7 +479,7 @@ class OctoberOperationalSeeder extends Seeder
                         'status' => $item['status'],
                         'occupant_count' => $item['ocupantes'],
                         'secretaria_approver_id' => $secretaria?->id,
-                        'rectorate_approver_id' => $item['tipo'] === 'externa' ? $vicerrector?->id : null,
+                        'management_approver_id' => $item['tipo'] === 'externa' ? $gerencia?->id : null,
                         'created_at' => $dep->copy()->subDays(4),
                     ]
                 );
@@ -567,7 +572,7 @@ class OctoberOperationalSeeder extends Seeder
                     'status' => 'en_ruta', // ¡En ruta hoy!
                     'occupant_count' => 5,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'rectorate_approver_id' => $vicerrector?->id,
+                    'management_approver_id' => $gerencia?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-14 10:00:00')),
                 ]
             );
@@ -662,7 +667,7 @@ class OctoberOperationalSeeder extends Seeder
                     'vehicle_id' => $vehiculoBus->id,
                     'driver_id' => $conductor2->id,
                     'transport_chief_id' => $secretaria?->id ?? 1,
-                    'initial_mileage' => null,
+                    'initial_mileage' => 10000,
                     'final_mileage' => null,
                     'trip_status' => 'programado', // Salida en 48 horas lista
                     'driver_response' => 'aceptado',
@@ -701,7 +706,7 @@ class OctoberOperationalSeeder extends Seeder
                     'vehicle_id' => $vehiculoVan->id,
                     'driver_id' => $conductor1->id,
                     'transport_chief_id' => $secretaria?->id ?? 1,
-                    'initial_mileage' => null,
+                    'initial_mileage' => 10000,
                     'final_mileage' => null,
                     'trip_status' => 'programado',
                     'driver_response' => 'pendiente', // Chofer tiene que aceptar en su panel
@@ -753,7 +758,7 @@ class OctoberOperationalSeeder extends Seeder
                 ]
             );
 
-            // 10. BANDEJA DE VICERRECTORADO: Comisiones externas pendientes de firma
+            // 10. BANDEJA DE GERENCIA ADMINISTRATIVA: Comisiones externas pendientes de firma
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Representación institucional en la Cumbre de Decanos de Ingeniería del Ecuador en Cuenca.',
@@ -770,7 +775,7 @@ class OctoberOperationalSeeder extends Seeder
                     'return_time' => '20:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 380.00,
-                    'status' => 'pendiente_rectorado', // En espera de visto bueno de Vicerrector
+                    'status' => 'pendiente_gerencia', // En espera de visto bueno de la Gerencia Administrativa
                     'occupant_count' => 4,
                     'secretaria_approver_id' => $secretaria?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-16 15:45:00')),
@@ -793,7 +798,7 @@ class OctoberOperationalSeeder extends Seeder
                     'return_time' => '19:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 420.00,
-                    'status' => 'pendiente_rectorado',
+                    'status' => 'pendiente_gerencia',
                     'occupant_count' => 6,
                     'secretaria_approver_id' => $secretaria?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-17 14:00:00')),

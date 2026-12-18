@@ -19,7 +19,7 @@ class AdminUserManagementTest extends TestCase
         parent::setUp();
 
         // La autorización de admin/usuarios y admin/roles se resuelve por la matriz rol × permiso.
-        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'] as $name) {
+        foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'gerencia_administrativa', 'estudiante'] as $name) {
             Role::query()->firstOrCreate(['name' => $name], ['description' => 'Test role']);
         }
         $this->seed(PermissionSeeder::class);
@@ -81,7 +81,7 @@ class AdminUserManagementTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['roles']);
     }
 
-    public function test_index_returns_plain_list_with_contract_fields(): void
+    public function test_index_returns_paginated_list_with_contract_fields(): void
     {
         $admin = $this->makeUser([RoleCatalog::ADMINISTRADOR]);
         Sanctum::actingAs($admin);
@@ -90,6 +90,30 @@ class AdminUserManagementTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['id' => $admin->id, 'email' => $admin->email, 'is_active' => true])
             ->assertJsonFragment(['name' => RoleCatalog::ADMINISTRADOR]);
+    }
+
+    public function test_index_paginates_searches_and_counts_the_whole_directory(): void
+    {
+        $admin = $this->makeUser([RoleCatalog::ADMINISTRADOR]);
+        $this->makeUser([RoleCatalog::DOCENTE])->update(['first_name' => 'María', 'last_name' => 'Zambrano']);
+        $this->makeUser([RoleCatalog::DOCENTE])->update(['is_active' => false]);
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/admin/usuarios?per_page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('total', 3)
+            ->assertJsonPath('summary.total', 3)
+            ->assertJsonPath('summary.activos', 2);
+
+        $this->getJson('/api/admin/usuarios?search=maria+zambrano')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.first_name', 'María');
+
+        $this->getJson('/api/admin/usuarios?status=bloqueados&role='.RoleCatalog::DOCENTE)
+            ->assertOk()
+            ->assertJsonPath('total', 1);
     }
 
     public function test_show_returns_single_user_in_listing_format(): void

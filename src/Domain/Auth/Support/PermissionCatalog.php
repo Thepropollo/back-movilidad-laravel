@@ -34,8 +34,8 @@ final class PermissionCatalog
             'group' => 'Viajes',
         ],
         'viajes.aprobar' => [
-            'label' => 'Aprobar en rectorado',
-            'description' => 'Aprobar solicitudes de viaje en la etapa de rectorado.',
+            'label' => 'Aprobar en Gerencia Administrativa',
+            'description' => 'Aprobar solicitudes de viaje en la etapa de Gerencia Administrativa.',
             'group' => 'Viajes',
         ],
         'viajes.ver' => [
@@ -105,7 +105,7 @@ final class PermissionCatalog
         ],
         'informes.viajes' => [
             'label' => 'Ver informe de viajes',
-            'description' => 'Consultar el informe de viajes realizados (vista de secretaría y vicerrectorado).',
+            'description' => 'Consultar el informe de viajes realizados (vista de secretaría y Gerencia Administrativa).',
             'group' => 'Informes',
         ],
         'informes.mensual_oficial' => [
@@ -190,7 +190,7 @@ final class PermissionCatalog
             'informes.ver',
             'informes.mensual',
         ],
-        'vicerrector' => [
+        'gerencia_administrativa' => [
             'viajes.aprobar',
             'informes.ver',
             'informes.mensual',

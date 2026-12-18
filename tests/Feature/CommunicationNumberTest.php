@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use Domain\Auth\Models\User;
-use Domain\Requests\Models\MobilizationRequest;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;

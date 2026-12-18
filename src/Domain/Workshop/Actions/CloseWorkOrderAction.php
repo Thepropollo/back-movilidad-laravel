@@ -17,9 +17,9 @@ class CloseWorkOrderAction
      *
      * @throws ValidationException
      */
-    public function execute(int $workOrderId, array $suppliesUsed): WorkshopWorkOrder
+    public function execute(int $workOrderId, array $suppliesUsed, string $workPerformed, int $userId): WorkshopWorkOrder
     {
-        return DB::transaction(function () use ($workOrderId, $suppliesUsed) {
+        return DB::transaction(function () use ($workOrderId, $suppliesUsed, $workPerformed, $userId) {
             // 1. Obtener la orden de trabajo
             $workOrder = WorkshopWorkOrder::query()->with('issueLog')->lockForUpdate()->findOrFail($workOrderId);
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($workOrder->vehicle_id);
@@ -48,12 +48,14 @@ class CloseWorkOrderAction
                     'work_order_id' => $workOrder->id,
                     'supply_id' => $item['id'],
                     'quantity_used' => $item['quantity'],
+                    'user_id' => $userId,
                 ]);
             }
 
             // 3. Registrar fecha de egreso (exit_date)
             $workOrder->update([
                 'exit_date' => Carbon::now(),
+                'work_performed' => $workPerformed,
             ]);
 
             // 4. Reglas del Vehículo al salir del taller

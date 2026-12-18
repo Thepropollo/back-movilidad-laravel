@@ -29,16 +29,21 @@ class CloseWorkOrderController extends Controller
         }
 
         $request->validate([
+            'trabajo_realizado' => 'required|string|min:10|max:2000',
             'insumos_utilizados' => 'present|array',
             'insumos_utilizados.*.id' => 'required|integer|exists:supply_inventories,id',
             'insumos_utilizados.*.quantity' => 'required|integer|min:1',
         ], [
             'insumos_utilizados.array' => 'Los insumos deben ser un arreglo.',
+            'trabajo_realizado.required' => 'Describa el trabajo realizado antes de cerrar la orden.',
+            'trabajo_realizado.min' => 'Describa el trabajo realizado con al menos 10 caracteres.',
         ]);
 
         $workOrder = $this->action->execute(
             workOrderId: (int) $id,
-            suppliesUsed: $request->input('insumos_utilizados')
+            suppliesUsed: $request->input('insumos_utilizados'),
+            workPerformed: trim((string) $request->input('trabajo_realizado')),
+            userId: $user->id
         );
 
         return response()->json([
