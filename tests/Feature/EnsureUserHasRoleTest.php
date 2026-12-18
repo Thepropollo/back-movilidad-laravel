@@ -12,7 +12,7 @@ class EnsureUserHasRoleTest extends TestCase
 {
     public function test_each_non_secretariat_role_is_denied_secretariat_access(): void
     {
-        foreach (['docente', 'responsable_facultad', 'vicerrector', 'conductor', 'mecanico', 'estudiante'] as $roleName) {
+        foreach (['docente', 'responsable_facultad', 'gerencia_administrativa', 'conductor', 'mecanico', 'estudiante'] as $roleName) {
             $response = $this->authorizeAs([$roleName], ['secretaria']);
 
             $this->assertSame(403, $response->getStatusCode(), "{$roleName} must be denied");

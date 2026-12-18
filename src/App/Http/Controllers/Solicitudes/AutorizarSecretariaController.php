@@ -48,7 +48,7 @@ class AutorizarSecretariaController extends Controller
 
         $from = $mobilization->status;
         $next = $mobilization->mobilization_type === 'externa'
-            ? 'pendiente_rectorado'
+            ? 'pendiente_gerencia'
             : 'autorizada_secretaria';
 
         $mobilization->update([
@@ -67,8 +67,8 @@ class AutorizarSecretariaController extends Controller
         );
 
         return response()->json([
-            'message' => $next === 'pendiente_rectorado'
-                ? 'Autorizada. Pasa a Vicerrectorado (viaje externo).'
+            'message' => $next === 'pendiente_gerencia'
+                ? 'Autorizada. Pasa a la Gerencia Administrativa (viaje externo).'
                 : 'Autorizada. Lista para asignación de recursos.',
             'request' => $mobilization->fresh(['requester', 'secretariaApprover']),
         ]);

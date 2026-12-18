@@ -8,6 +8,7 @@ use App\Http\Controllers\Trips\DriverTripsController;
 use App\Http\Controllers\Trips\PendingEvaluationsController;
 use App\Http\Controllers\Trips\ReassignRouteSheetController;
 use App\Http\Controllers\Trips\RouteMapController;
+use App\Http\Controllers\Trips\RoutePositionController;
 use App\Http\Controllers\Trips\RouteSheetStopController;
 use App\Http\Controllers\Trips\RouteSheetStoreController;
 use App\Http\Controllers\Trips\TeacherRouteSheetsController;
@@ -26,6 +27,7 @@ Route::middleware('permission:agenda.ver')->group(function () {
 // El conductor acepta o rechaza la hoja de ruta
 Route::middleware('permission:conductor.operar')->group(function () {
     Route::patch('/hojas-ruta/{id}/responder', DriverRespondController::class)->whereNumber('id');
+    Route::post('/hojas-ruta/{id}/posicion', RoutePositionController::class)->whereNumber('id');
 });
 
 // El conductor ve sus viajes; secretaría ve todos (para reasignar)

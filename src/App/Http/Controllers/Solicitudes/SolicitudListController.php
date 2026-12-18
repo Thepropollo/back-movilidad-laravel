@@ -24,7 +24,7 @@ class SolicitudListController extends Controller
 
         $query = MobilizationRequest::with([
             'requester',
-            'rectorateApprover',
+            'managementApprover',
             'secretariaApprover',
             'routeSheet.driver.user',
             'routeSheet.vehicle',
@@ -32,7 +32,7 @@ class SolicitudListController extends Controller
         ]);
 
         if ($user->hasPermission('viajes.aprobar')) {
-            $query->whereIn('status', ['pendiente_rectorado', 'aprobado_rectorado', 'rechazada', 'aprobada']);
+            $query->whereIn('status', ['pendiente_gerencia', 'aprobado_gerencia', 'rechazada', 'aprobada']);
         } elseif ($user->hasPermission('hojas_ruta.gestionar')) {
             // ve todo el flujo operativo
         } elseif ($user->hasPermission('solicitudes.ver_facultad')) {

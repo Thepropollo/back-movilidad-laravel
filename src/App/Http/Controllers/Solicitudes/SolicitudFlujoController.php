@@ -15,7 +15,7 @@ class SolicitudFlujoController extends Controller
         $mobilization = MobilizationRequest::with([
             'requester.role',
             'secretariaApprover',
-            'rectorateApprover',
+            'managementApprover',
             'routeSheet.vehicle',
             'routeSheet.driver.user',
             'statusHistories.user',

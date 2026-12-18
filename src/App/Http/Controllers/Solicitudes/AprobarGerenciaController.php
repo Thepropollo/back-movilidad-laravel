@@ -7,7 +7,7 @@ use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Solicitudes\Support\RequestWorkflow;
 use Illuminate\Http\Request;
 
-class AprobarRectoradoController extends Controller
+class AprobarGerenciaController extends Controller
 {
     public function __invoke(Request $request, $id)
     {
@@ -18,8 +18,8 @@ class AprobarRectoradoController extends Controller
 
         $mobilizationRequest = MobilizationRequest::findOrFail($id);
 
-        if ($mobilizationRequest->status !== 'pendiente_rectorado') {
-            return response()->json(['message' => 'La solicitud no está pendiente de Vicerrectorado.'], 400);
+        if ($mobilizationRequest->status !== 'pendiente_gerencia') {
+            return response()->json(['message' => 'La solicitud no está pendiente de la Gerencia Administrativa.'], 400);
         }
 
         $request->validate(['action' => 'sometimes|in:approve,reject']);
@@ -33,14 +33,14 @@ class AprobarRectoradoController extends Controller
             $from = $mobilizationRequest->status;
             $mobilizationRequest->update([
                 'status' => 'rechazada',
-                'rectorate_approver_id' => $user->id,
-                'travel_reason' => $mobilizationRequest->travel_reason."\n\n[RECHAZADO VICERRECTORADO: ".$request->input('justification').']',
+                'management_approver_id' => $user->id,
+                'travel_reason' => $mobilizationRequest->travel_reason."\n\n[RECHAZADO GERENCIA ADMINISTRATIVA: ".$request->input('justification').']',
             ]);
 
             RequestWorkflow::record(
                 $mobilizationRequest,
                 'rechazada',
-                'VICERRECTOR_RECHAZA',
+                'GERENCIA_RECHAZA',
                 $user->id,
                 $request->input('justification'),
                 $from
@@ -54,21 +54,21 @@ class AprobarRectoradoController extends Controller
 
         $from = $mobilizationRequest->status;
         $mobilizationRequest->update([
-            'status' => 'aprobado_rectorado',
-            'rectorate_approver_id' => $user->id,
+            'status' => 'aprobado_gerencia',
+            'management_approver_id' => $user->id,
         ]);
 
         RequestWorkflow::record(
             $mobilizationRequest,
-            'aprobado_rectorado',
-            'VICERRECTOR_APRUEBA',
+            'aprobado_gerencia',
+            'GERENCIA_APRUEBA',
             $user->id,
-            'Aprobado por Vicerrectorado.',
+            'Aprobado por la Gerencia Administrativa.',
             $from
         );
 
         return response()->json([
-            'message' => 'Solicitud aprobada por Vicerrectorado.',
+            'message' => 'Solicitud aprobada por la Gerencia Administrativa.',
             'request' => $mobilizationRequest,
         ]);
     }

@@ -22,20 +22,20 @@ final class RequestWorkflow
         $driver = $sheet?->driver_response;
         $trip = $sheet?->trip_status;
         $rejected = $status === 'rechazada';
-        $rejectedAtVic = $rejected && (bool) $request->rectorate_approver_id;
+        $rejectedAtVic = $rejected && (bool) $request->management_approver_id;
         $rejectedAtSec = $rejected && ! $rejectedAtVic;
 
         $secretariaDone = in_array($status, [
-            'pendiente_rectorado',
+            'pendiente_gerencia',
             'autorizada_secretaria',
-            'aprobado_rectorado',
+            'aprobado_gerencia',
             'aprobada',
             'en_ruta',
             'finalizada',
         ], true) || $rejectedAtVic;
 
-        $vicDone = in_array($status, ['aprobado_rectorado', 'aprobada', 'en_ruta', 'finalizada'], true);
-        $readyToAssign = in_array($status, ['autorizada_secretaria', 'aprobado_rectorado', 'aprobada'], true);
+        $vicDone = in_array($status, ['aprobado_gerencia', 'aprobada', 'en_ruta', 'finalizada'], true);
+        $readyToAssign = in_array($status, ['autorizada_secretaria', 'aprobado_gerencia', 'aprobada'], true);
         $tripClosed = in_array($trip, ['finalizado', 'pendiente_feedback'], true) || $status === 'finalizada';
         $onRoute = $trip === 'en_ruta';
 
@@ -51,10 +51,10 @@ final class RequestWorkflow
 
         if ($externa) {
             $phases[] = self::phase(
-                'vicerrectorado',
-                'Aprobación de Vicerrectorado',
-                'Vicerrectorado',
-                $rejectedAtVic ? 'blocked' : ($vicDone ? 'done' : ($status === 'pendiente_rectorado' ? 'current' : 'pending'))
+                'gerencia',
+                'Aprobación de la Gerencia Administrativa',
+                'Gerencia Administrativa',
+                $rejectedAtVic ? 'blocked' : ($vicDone ? 'done' : ($status === 'pendiente_gerencia' ? 'current' : 'pending'))
             );
         }
 

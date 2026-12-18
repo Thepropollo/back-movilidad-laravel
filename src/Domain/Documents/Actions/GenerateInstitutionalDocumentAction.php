@@ -275,12 +275,29 @@ class GenerateInstitutionalDocumentAction
     /** Texto visible cuando un dato requerido del documento aún no está cargado. */
     public const PENDING_DATA = 'Pendiente de datos';
 
+    /**
+     * Quiénes aprobaron la solicitud. En un rechazo el mismo campo guarda a quien rechazó, así que no cuenta.
+     *
+     * @return array<string, User>
+     */
+    private function approvers(MobilizationRequest $request): array
+    {
+        if ($request->status === 'rechazada') {
+            return [];
+        }
+
+        return array_filter([
+            'Autorizado por Secretaría' => $request->secretariaApprover,
+            'Aprobado por la Gerencia Administrativa' => $request->managementApprover,
+        ]);
+    }
+
     private function ordenDocx(MobilizationRequest $request): string
     {
         $request->loadMissing([
             'requester',
             'secretariaApprover',
-            'rectorateApprover',
+            'managementApprover',
             'routeSheet.vehicle',
             'routeSheet.driver.user',
             'routeSheet.driver.licenses',
@@ -293,8 +310,13 @@ class GenerateInstitutionalDocumentAction
         $license = $request->routeSheet?->driver?->licenses?->first();
         $vehicle = $request->routeSheet?->vehicle;
         $secretaria = $request->secretariaApprover;
-        // Nombre de autoridad solo cuando ya firmó su espacio; sin firma la celda queda como en la plantilla.
-        $autoridad = $this->signedRows()['autoridad'] ?? null;
+        // Quien aprobó sale siempre (con o sin firma electrónica); la celda nunca conserva el ejemplo de la plantilla.
+        $approvers = $this->approvers($request);
+        $approver = $request->mobilization_type === 'externa'
+            ? ($approvers['Aprobado por la Gerencia Administrativa'] ?? null)
+            : ($approvers['Autorizado por Secretaría'] ?? null);
+        $autoridad = $this->signedRows()['autoridad']['name']
+            ?? ($approver ? trim($this->personName($approver).($approver->job_title ? ', '.$approver->job_title : '')) : null);
         $requester = $request->requester;
         $this->assertRequired([
             'Solicitud: origen' => $request->origin,
@@ -318,9 +340,7 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('Hora', $this->hhmm($request->return_time), 1);
         $template->setRight('Motivo', $request->travel_reason);
         $template->setRight('No. Ocupantes', $request->occupant_count ?: max(1, $request->passengers->count()));
-        if ($autoridad) {
-            $this->logUnwrittenSignature($template->setInline('AUTORIZACIÓN', $autoridad['name']), 'orden_movilizacion', 'AUTORIZACIÓN');
-        }
+        $this->logUnwrittenSignature($template->setInline('AUTORIZACIÓN', $autoridad ?? ''), 'orden_movilizacion', 'AUTORIZACIÓN');
         $template->setRight('Fecha', optional($request->created_at)?->format('d/m/Y'));
         $template->setRight('No. De Comunicación', $request->communication_number ?: self::PENDING_DATA);
         $template->setRight('Lugar Origen', $request->origin);
@@ -346,7 +366,7 @@ class GenerateInstitutionalDocumentAction
 
         $this->logUnwrittenSignature($template->appendBelowLabel('AUTORIZACIÓN', $this->signatureLines('orden_movilizacion'), 0), 'orden_movilizacion', 'AUTORIZACIÓN');
         if ($autoridad) {
-            $this->logUnwrittenSignature($template->setBelow('AUTORIZACIÓN', $autoridad['name'], 0, 2), 'orden_movilizacion', 'AUTORIZACIÓN');
+            $this->logUnwrittenSignature($template->setBelow('AUTORIZACIÓN', $autoridad, 0, 2), 'orden_movilizacion', 'AUTORIZACIÓN');
         }
 
         return $template->toBinary();
@@ -422,7 +442,6 @@ class GenerateInstitutionalDocumentAction
         $vehicle = $sheet->vehicle;
         $driver = $sheet->driver?->user;
         $requester = $request->requester;
-        $secretaria = $request->secretariaApprover ?? null;
         $this->assertRequired([
             'Vehículo: placa' => $vehicle?->plate,
             'Chofer' => $this->personName($driver),
@@ -475,8 +494,15 @@ class GenerateInstitutionalDocumentAction
         $this->logUnwrittenSignature($template->appendInCell('FIRMA CHOFER', $this->signatureLines('hoja_ruta', 'conductor')), 'hoja_ruta', 'FIRMA CHOFER');
         $this->logUnwrittenSignature($template->appendInCell('FIRMA COMISIONADO', $this->signatureLines('hoja_ruta', 'solicitante')), 'hoja_ruta', 'FIRMA COMISIONADO');
         $secretariaLines = $this->signatureLines('hoja_ruta', 'secretaria');
+        $notes = [];
+        foreach ($this->approvers($request) as $label => $user) {
+            $notes[] = $label.': '.$this->personName($user);
+        }
         if ($secretariaLines !== []) {
-            $this->logUnwrittenSignature($template->appendInCell('OBSERVACIONES', array_merge(['Secretaría de Transporte:'], $secretariaLines)), 'hoja_ruta', 'OBSERVACIONES');
+            $notes = array_merge($notes, ['Secretaría de Transporte:'], $secretariaLines);
+        }
+        if ($notes !== []) {
+            $this->logUnwrittenSignature($template->appendInCell('OBSERVACIONES', $notes), 'hoja_ruta', 'OBSERVACIONES');
         }
 
         return $template->toBinary();
@@ -683,7 +709,7 @@ class GenerateInstitutionalDocumentAction
      */
     public function informeMensual(array $filters = []): string
     {
-        $query = RouteSheet::with(['request.secretariaApprover', 'request.requester', 'vehicle', 'driver.user', 'fuelOrders']);
+        $query = RouteSheet::with(['request.secretariaApprover', 'request.managementApprover', 'request.requester', 'vehicle', 'driver.user', 'fuelOrders']);
         if (! empty($filters['from'])) {
             $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '>=', $filters['from']));
         }
@@ -724,7 +750,7 @@ class GenerateInstitutionalDocumentAction
                 }
                 $ws->setCellValue("I{$row}", $request?->destination ? $request->destination.' · '.$request->travel_reason : $request?->travel_reason);
                 $ws->setCellValue("J{$row}", $request?->requester?->faculty_institution);
-                $ws->setCellValue("K{$row}", $this->personName($request?->secretariaApprover));
+                $ws->setCellValue("K{$row}", implode(' / ', array_map($this->personName(...), $request ? $this->approvers($request) : [])));
                 $ws->setCellValue("M{$row}", $sheet->fuelOrders->sum('actual_dispatched_gallons') ?: $sheet->fuelOrders->sum('authorized_gallons') ?: null);
                 $row++;
             }

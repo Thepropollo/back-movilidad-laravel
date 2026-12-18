@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Fuel;
 
 use App\Http\Controllers\Controller;
+use Domain\Compensations\Models\RateConfiguration;
 use Domain\Fuel\Models\FuelOrder;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,9 @@ class FuelOrderShowController extends Controller
             ], 404);
         }
 
-        return response()->json($fuelOrder);
+        return response()->json([
+            ...$fuelOrder->toArray(),
+            'price_per_gallon' => RateConfiguration::amount('precio_'.strtolower($fuelOrder->dispatched_fuel_type)) ?: null,
+        ]);
     }
 }

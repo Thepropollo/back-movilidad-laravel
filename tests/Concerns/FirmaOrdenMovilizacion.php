@@ -18,7 +18,8 @@ trait FirmaOrdenMovilizacion
         MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
         $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
-            'vehicle_id' => Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'vehicle_id' => Vehicle::query()->where('operational_status', 'disponible')
+                ->whereColumn('current_mileage', '<', 'next_oil_change_mileage')->orderBy('id')->value('id'),
             'driver_id' => Driver::query()->where('is_available', true)->whereHas('licenses')->value('id'),
         ])->assertSuccessful();
     }

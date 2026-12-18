@@ -98,6 +98,7 @@ class FleetManageController extends Controller
             'operational_status' => 'nullable|in:disponible,en_viaje,en_taller,inactivo',
             'registration_number' => 'required|string|max:40',
             'seats' => 'required|integer|min:1|max:99',
+            'consumption_category_id' => 'nullable|integer|exists:consumption_categories,id',
         ]);
 
         $vehicle = Vehicle::create([
@@ -127,6 +128,7 @@ class FleetManageController extends Controller
             'operational_status' => 'sometimes|in:disponible,en_viaje,en_taller,inactivo',
             'registration_number' => 'sometimes|required|string|max:40',
             'seats' => 'sometimes|required|integer|min:1|max:99',
+            'consumption_category_id' => 'sometimes|nullable|integer|exists:consumption_categories,id',
         ]);
 
         $vehicle->update($data);

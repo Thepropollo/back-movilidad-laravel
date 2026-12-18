@@ -131,6 +131,19 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
         $this->assertStringNotContainsString('Pendiente de datos', $xml);
     }
 
+    public function test_la_orden_sin_firma_muestra_a_quien_aprobo(): void
+    {
+        $gerencia = User::where('email', '!=', 'secretaria@uleam.edu.ec')->orderByDesc('id')->firstOrFail();
+        $request = $this->solicitudAprobada();
+        $request->update(['mobilization_type' => 'externa', 'management_approver_id' => $gerencia->id]);
+        $this->asignar($request);
+
+        $xml = $this->contenidoDocx($this->ordenGenerada($request));
+
+        $this->assertStringContainsString($gerencia->last_name, $xml);
+        $this->assertStringNotContainsString('MARCOS BRIONES, JEFE DE BODEGA', $xml);
+    }
+
     private function solicitudAprobada(): MobilizationRequest
     {
         return MobilizationRequest::create([
@@ -187,7 +200,8 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     {
         return [
             'request_id' => $request->id,
-            'vehicle_id' => Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'vehicle_id' => Vehicle::query()->where('operational_status', 'disponible')
+                ->whereColumn('current_mileage', '<', 'next_oil_change_mileage')->orderBy('id')->value('id'),
             'driver_id' => Driver::query()->where('is_available', true)->whereHas('licenses')->value('id'),
         ];
     }

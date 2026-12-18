@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'work_order_id',
     'supply_id',
     'quantity_used',
+    'user_id',
 ])]
 class WorkOrderSupplyProvision extends Model
 {

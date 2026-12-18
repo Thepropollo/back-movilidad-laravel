@@ -16,24 +16,32 @@ class DriverTripsController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        if ($user->hasPermission('hojas_ruta.gestionar')) {
-            $trips = RouteSheet::with(['request.requester', 'vehicle', 'driver.user'])
-                ->orderByDesc('id')
-                ->get();
+        $query = RouteSheet::query();
+        $with = ['request.requester', 'vehicle', 'driver.user'];
 
-            return response()->json($trips);
+        if (! $user->hasPermission('hojas_ruta.gestionar')) {
+            $query->where('driver_id', Driver::where('user_id', $user->id)->value('id') ?? 0);
+            array_push($with, 'stops', 'compensation');
         }
 
-        $driver = Driver::where('user_id', $user->id)->first();
-        if (! $driver) {
-            return response()->json([]);
+        // Los totales son sobre todo el historial visible, no sobre la página ni los filtros.
+        $summary = [
+            'total' => (clone $query)->count(),
+            'pendientes' => (clone $query)->where('driver_response', 'pendiente')->count(),
+            'aceptados' => (clone $query)->where('driver_response', 'aceptado')->count(),
+            'rechazados' => (clone $query)->where('driver_response', 'rechazado')->count(),
+            'en_ruta' => (clone $query)->where('trip_status', 'en_ruta')->count(),
+        ];
+
+        if ($request->boolean('activos')) {
+            $query->where('trip_status', '!=', 'finalizado')->where('driver_response', '!=', 'rechazado');
+        }
+        if ($request->boolean('por_reasignar')) {
+            $query->whereIn('driver_response', ['pendiente', 'rechazado']);
         }
 
-        $trips = RouteSheet::with(['request.requester', 'vehicle', 'driver.user', 'stops', 'compensation'])
-            ->where('driver_id', $driver->id)
-            ->orderByDesc('id')
-            ->get();
+        $trips = $query->with($with)->orderByDesc('id')->paginate($this->resolvePerPage($request));
 
-        return response()->json($trips);
+        return response()->json($trips->toArray() + ['summary' => $summary]);
     }
 }

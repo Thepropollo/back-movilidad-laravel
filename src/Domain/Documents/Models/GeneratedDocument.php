@@ -53,7 +53,7 @@ class GeneratedDocument extends Model
      */
     public const SIGNATURE_SLOTS = [
         'orden_movilizacion' => [
-            'autoridad' =>['label' => 'Autoridad', 'roles' => ['vicerrector', 'rector', 'secretaria', 'jefe_transporte']],
+            'autoridad' =>['label' => 'Autoridad', 'roles' => ['gerencia_administrativa', 'rector', 'secretaria', 'jefe_transporte']],
         ],
         'hoja_ruta' => [
             'conductor' => ['label' => 'Chofer', 'roles' => ['conductor', 'chofer']],
@@ -82,7 +82,7 @@ class GeneratedDocument extends Model
         ],
         'informe_mensual' => [
             'secretaria' => ['label' => 'Elaborado / Revisado', 'roles' => ['secretaria', 'jefe_transporte']],
-            'autoridad' => ['label' => 'Aprobado por', 'roles' => ['vicerrector', 'rector']],
+            'autoridad' => ['label' => 'Aprobado por', 'roles' => ['gerencia_administrativa', 'rector']],
         ],
     ];
 

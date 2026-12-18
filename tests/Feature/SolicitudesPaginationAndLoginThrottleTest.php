@@ -40,7 +40,7 @@ class SolicitudesPaginationAndLoginThrottleTest extends TestCase
                 'return_date' => now()->addDays(11)->toDateString(),
                 'estimated_days' => 1,
                 'projected_cost' => 0,
-                'status' => 'pendiente_rectorado',
+                'status' => 'pendiente_gerencia',
                 'created_at' => now(),
             ]);
         }

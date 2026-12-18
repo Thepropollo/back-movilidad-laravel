@@ -28,6 +28,9 @@ use Illuminate\Validation\ValidationException;
     'driver_response',
     'driver_reject_reason',
     'driver_responded_at',
+    'last_latitude',
+    'last_longitude',
+    'last_position_at',
 ])]
 class RouteSheet extends Model
 {
@@ -39,6 +42,7 @@ class RouteSheet extends Model
     {
         return [
             'driver_responded_at' => 'datetime',
+            'last_position_at' => 'datetime',
         ];
     }
 

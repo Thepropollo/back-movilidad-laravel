@@ -108,7 +108,7 @@ Artisan::command('app:create-superuser', function () {
         return Command::FAILURE;
     }
 
-    $roles = ['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'vicerrector', 'estudiante'];
+    $roles = ['administrador', 'secretaria', 'conductor', 'mecanico', 'docente', 'responsable_facultad', 'gerencia_administrativa', 'estudiante'];
     $user = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $roles) {
         $user = \Domain\Auth\Models\User::create($data + ['faculty_institution' => 'Demo', 'is_active' => true]);
         $user->syncRoleNames($roles, 'secretaria');

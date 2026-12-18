@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'estimated_days',
     'projected_cost',
     'status',
-    'rectorate_approver_id',
+    'management_approver_id',
     'secretaria_approver_id',
     'secretaria_observation',
     'confirmation_deadline',
@@ -65,9 +65,9 @@ class MobilizationRequest extends Model
         return $this->belongsTo(User::class, 'requester_id');
     }
 
-    public function rectorateApprover(): BelongsTo
+    public function managementApprover(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'rectorate_approver_id');
+        return $this->belongsTo(User::class, 'management_approver_id');
     }
 
     public function secretariaApprover(): BelongsTo

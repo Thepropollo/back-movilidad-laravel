@@ -11,17 +11,19 @@ class DriverCompensationMineController extends Controller
 {
     public function index(Request $request)
     {
-        $driver = Driver::where('user_id', $request->user()->id)->first();
-        if (! $driver) {
-            return response()->json([]);
-        }
+        $driverId = Driver::where('user_id', $request->user()->id)->value('id') ?? 0;
+        $mine = DriverCompensation::whereHas('routeSheet', fn ($q) => $q->where('driver_id', $driverId));
 
-        $rows = DriverCompensation::with('routeSheet.request')
-            ->whereHas('routeSheet', fn ($q) => $q->where('driver_id', $driver->id))
-            ->orderByDesc('id')
-            ->get();
+        $summary = [
+            'total_payout' => (float) (clone $mine)->sum('total_payout'),
+            'pendientes' => (clone $mine)->where('payment_status', 'pendiente_comprobante')->count(),
+            'aceptados' => (clone $mine)->whereIn('payment_status', ['confirmado_conductor', 'verificado_movilidad'])->count(),
+            'disputa' => (clone $mine)->where('payment_status', 'en_disputa')->count(),
+        ];
 
-        return response()->json($rows);
+        $rows = $mine->with('routeSheet.request')->orderByDesc('id')->paginate($this->resolvePerPage($request));
+
+        return response()->json($rows->toArray() + ['summary' => $summary]);
     }
 
     public function confirm(Request $request, int $id)

@@ -2,7 +2,7 @@
 
 // Solicitudes de movilización: crear, consultar, autorizar y aprobar
 
-use App\Http\Controllers\Solicitudes\AprobarRectoradoController;
+use App\Http\Controllers\Solicitudes\AprobarGerenciaController;
 use App\Http\Controllers\Solicitudes\AutorizarSecretariaController;
 use App\Http\Controllers\Solicitudes\ParticipantController;
 use App\Http\Controllers\Solicitudes\SolicitudFlujoController;
@@ -20,13 +20,13 @@ Route::get('/solicitudes', SolicitudListController::class);
 Route::get('/solicitudes/{id}/flujo', SolicitudFlujoController::class);
 Route::get('/solicitudes/{id}/participantes', [ParticipantController::class, 'index']);
 
-// Aprobaciones: primero secretaría, luego rectorado
+// Aprobaciones: primero secretaría, luego Gerencia Administrativa
 Route::middleware('permission:viajes.autorizar')->group(function () {
     Route::patch('/solicitudes/{id}/autorizar-secretaria', AutorizarSecretariaController::class);
 });
 
 Route::middleware('permission:viajes.aprobar')->group(function () {
-    Route::patch('/solicitudes/{id}/aprobar-rectorado', AprobarRectoradoController::class);
+    Route::patch('/solicitudes/{id}/aprobar-gerencia', AprobarGerenciaController::class);
 });
 
 // Estudiantes invitados como pasajeros

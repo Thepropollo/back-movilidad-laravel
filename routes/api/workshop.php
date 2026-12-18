@@ -13,6 +13,7 @@ use App\Http\Controllers\Workshop\MechanicListController;
 use App\Http\Controllers\Workshop\MechanicWorkOrdersController;
 use App\Http\Controllers\Workshop\PendingRouteSheetsController;
 use App\Http\Controllers\Workshop\SupplyInventoryListController;
+use App\Http\Controllers\Workshop\SupplyInventoryManageController;
 use Illuminate\Support\Facades\Route;
 
 // El conductor reporta una novedad del vehículo
@@ -30,5 +31,7 @@ Route::middleware('permission:talleres.gestionar')->group(function () {
     Route::post('/ordenes-taller', CreateWorkOrderController::class);
     Route::patch('/ordenes-taller/{id}/cerrar', CloseWorkOrderController::class);
     Route::get('/insumos', SupplyInventoryListController::class);
+    Route::post('/insumos/ingresos', [SupplyInventoryManageController::class, 'storeEntry']);
+    Route::get('/insumos/{id}/movimientos', [SupplyInventoryManageController::class, 'movements'])->whereNumber('id');
     Route::get('/mecanicos', MechanicListController::class);
 });

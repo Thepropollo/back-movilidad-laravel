@@ -18,6 +18,7 @@ class PendingRouteSheetsController extends Controller
         // Obtener las hojas de ruta en estado programado (pendiente de salida) o en_ruta (pendiente de llegada)
         $routeSheets = RouteSheet::with(['vehicle', 'driver.user', 'request.requester'])
             ->whereIn('trip_status', ['programado', 'en_ruta'])
+            ->withExists('fuelOrders')
             ->orderBy('id', 'desc')
             ->get();
 

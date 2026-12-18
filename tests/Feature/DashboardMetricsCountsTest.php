@@ -23,27 +23,27 @@ class DashboardMetricsCountsTest extends TestCase
         Sanctum::actingAs(User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail());
     }
 
-    public function test_externas_en_vicerrectorado_cuenta_solo_externas(): void
+    public function test_externas_en_gerencia_cuenta_solo_externas(): void
     {
         $before = $this->queueCount('vic');
         $requester = User::where('email', 'docente@uleam.edu.ec')->firstOrFail();
 
-        $this->makeRequest($requester, 'interna', 'pendiente_rectorado');
+        $this->makeRequest($requester, 'interna', 'pendiente_gerencia');
         $this->assertSame($before, $this->queueCount('vic'));
 
-        $this->makeRequest($requester, 'externa', 'pendiente_rectorado');
+        $this->makeRequest($requester, 'externa', 'pendiente_gerencia');
         $this->assertSame($before + 1, $this->queueCount('vic'));
     }
 
-    public function test_interna_pendiente_rectorado_no_cuenta_en_vicerrectorado(): void
+    public function test_interna_pendiente_gerencia_no_cuenta_en_gerencia(): void
     {
         $before = $this->vicPendingCount();
         $requester = User::where('email', 'docente@uleam.edu.ec')->firstOrFail();
 
-        $this->makeRequest($requester, 'interna', 'pendiente_rectorado');
+        $this->makeRequest($requester, 'interna', 'pendiente_gerencia');
         $this->assertSame($before, $this->vicPendingCount());
 
-        $this->makeRequest($requester, 'externa', 'pendiente_rectorado');
+        $this->makeRequest($requester, 'externa', 'pendiente_gerencia');
         $this->assertSame($before + 1, $this->vicPendingCount());
     }
 
@@ -90,8 +90,8 @@ class DashboardMetricsCountsTest extends TestCase
 
     private function vicPendingCount(): int
     {
-        Sanctum::actingAs(User::where('email', 'vicerrector@uleam.edu.ec')->firstOrFail());
-        $kpi = collect($this->getJson('/api/dashboard/metrics?focus=vicerrector')->assertOk()->json('kpis'))
+        Sanctum::actingAs(User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail());
+        $kpi = collect($this->getJson('/api/dashboard/metrics?focus=gerencia_administrativa')->assertOk()->json('kpis'))
             ->firstWhere('key', 'pendientes');
 
         Sanctum::actingAs(User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail());

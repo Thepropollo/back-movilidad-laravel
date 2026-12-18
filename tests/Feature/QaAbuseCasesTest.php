@@ -111,13 +111,13 @@ class QaAbuseCasesTest extends TestCase
         ])->assertCreated();
         $this->postJson('/api/actas-recepcion-llegada', ['hoja_ruta_id' => $sheetId, 'kilometraje_garita' => 45100, 'nivel_combustible' => '3/4'])->assertOk();
 
-        // Secretaría ve el viaje aunque no lo solicitó; el vicerrector no tiene acceso a la lista.
+        // Secretaría ve el viaje aunque no lo solicitó; el gerencia_administrativa no tiene acceso a la lista.
         $this->as('secretaria@uleam.edu.ec');
         $this->getJson('/api/mis-comisiones-pendientes-liquidar')->assertOk()->assertJsonFragment(['id' => $sheetId]);
         $this->postJson("/api/compensaciones/{$sheetId}/liquidar", ['comprobante_pago_url' => 'TRX-1'])->assertOk();
         $this->postJson("/api/compensaciones/{$sheetId}/aprobar")->assertOk();
         $this->assertSame('finalizada', RouteSheet::find($sheetId)->request->status);
-        $this->as('vicerrector@uleam.edu.ec');
+        $this->as('gerencia@uleam.edu.ec');
         $this->getJson('/api/mis-comisiones-pendientes-liquidar')->assertForbidden();
     }
 

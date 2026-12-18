@@ -55,7 +55,7 @@ class InstitutionalDocumentController extends Controller
                 if ($user->hasRole(['responsable_facultad'])) {
                     $q->orWhereHas('request.requester', fn ($r) => $r->where('faculty_institution', $user->faculty_institution));
                 }
-                if ($user->hasRole(['vicerrector', 'rector'])) {
+                if ($user->hasRole(['gerencia_administrativa', 'rector'])) {
                     $q->orWhereHas('request', fn ($r) => $r->where('mobilization_type', 'externa'));
                 }
                 if ($user->hasRole(['conductor', 'chofer'])) {

@@ -102,12 +102,16 @@ class ParticipantController extends Controller
 
     public function myInvitations(Request $request)
     {
-        $rows = PassengerManifest::with(['request.requester', 'request.routeSheet.vehicle', 'request.routeSheet.driver.user'])
-            ->where('user_id', $request->user()->id)
-            ->orderByDesc('id')
-            ->get();
+        $mine = PassengerManifest::where('user_id', $request->user()->id);
+        $byStatus = (clone $mine)->selectRaw('invitation_status, count(*) as total')
+            ->groupBy('invitation_status')
+            ->pluck('total', 'invitation_status');
 
-        return response()->json($rows->map(function (PassengerManifest $row) {
+        $rows = $mine->with(['request.requester', 'request.routeSheet.vehicle', 'request.routeSheet.driver.user'])
+            ->orderByDesc('id')
+            ->paginate($this->resolvePerPage($request));
+
+        $rows->through(function (PassengerManifest $row) {
             $mobilization = $row->request;
             $sheet = $mobilization?->routeSheet;
 
@@ -135,7 +139,14 @@ class ParticipantController extends Controller
                     ] : null,
                 ] : null,
             ];
-        })->values());
+        });
+
+        return response()->json($rows->toArray() + ['summary' => [
+            'total' => (int) $byStatus->sum(),
+            'pendientes' => (int) ($byStatus['invitado'] ?? 0),
+            'aceptadas' => (int) ($byStatus['aceptado'] ?? 0),
+            'rechazadas' => (int) ($byStatus['rechazado'] ?? 0),
+        ]]);
     }
 
     public function respond(Request $request, int $id)

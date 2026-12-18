@@ -24,7 +24,7 @@ class CreateRouteSheetAction
 
             $assignable = $request->mobilization_type === 'interna'
                 ? in_array($request->status, ['autorizada_secretaria', 'pendiente'], true)
-                : $request->status === 'aprobado_rectorado';
+                : $request->status === 'aprobado_gerencia';
 
             if (! $assignable) {
                 throw ValidationException::withMessages([

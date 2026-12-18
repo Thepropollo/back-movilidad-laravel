@@ -64,13 +64,8 @@ class CreateFuelOrderAction
                 $distance = 20;
             }
 
-            // 3. Determinar rendimiento de combustible del vehículo (km por galón)
-            $fuelType = strtolower($routeSheet->vehicle->fuel_type);
-            $performance = 30.0; // Gasolina (Extra / Súper) por defecto
-
-            if ($fuelType === 'diesel') {
-                $performance = 35.0; // Diésel es más eficiente
-            }
+            // 3. Rendimiento (km por galón) según la categoría de consumo del vehículo
+            $performance = $routeSheet->vehicle->kmPerGallon();
 
             // 4. Fórmula de negocio para galones autorizados
             // galones_autorizados = (Distancia / Rendimiento) + Margen de Seguridad (2 galones)

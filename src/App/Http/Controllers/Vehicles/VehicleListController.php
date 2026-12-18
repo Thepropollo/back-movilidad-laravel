@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Vehicles;
 
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
+use Domain\Compensations\Models\RateConfiguration;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Illuminate\Http\Request;
@@ -17,7 +18,11 @@ class VehicleListController extends Controller
             return $this->permissionDenied();
         }
 
-        $vehicles = Vehicle::with('legalDocuments')->get()->map(function ($vehicle) {
+        // Precio por galón según combustible; null si no hay tarifa o está suspendida.
+        $prices = collect(['diesel', 'extra', 'super'])
+            ->mapWithKeys(fn (string $fuel) => [$fuel => RateConfiguration::amount("precio_{$fuel}") ?: null]);
+
+        $vehicles = Vehicle::with(['legalDocuments', 'consumptionCategory'])->get()->map(function ($vehicle) use ($prices) {
             $oilChangeRequired = $vehicle->current_mileage >= $vehicle->next_oil_change_mileage;
 
             $statusLabel = 'available';
@@ -64,6 +69,9 @@ class VehicleListController extends Controller
                 ]];
             });
 
+            $gallonsPer100Km = 100 / $vehicle->kmPerGallon();
+            $price = $prices->get(strtolower((string) $vehicle->fuel_type));
+
             return [
                 'id' => $vehicle->id,
                 'plate' => $vehicle->plate,
@@ -73,6 +81,11 @@ class VehicleListController extends Controller
                 'color' => $vehicle->color,
                 'fuel_type' => $vehicle->fuel_type,
                 'seats' => $vehicle->seats,
+                'consumption_category_id' => $vehicle->consumption_category_id,
+                'consumption_category' => $vehicle->consumptionCategory?->name,
+                'km_per_gallon' => $vehicle->kmPerGallon(),
+                'gallons_per_100km' => round($gallonsPer100Km, 2),
+                'cost_per_100km' => $price ? round($gallonsPer100Km * $price, 2) : null,
                 'current_mileage' => $vehicle->current_mileage,
                 'next_oil_change_mileage' => $vehicle->next_oil_change_mileage,
                 'operational_status' => $vehicle->operational_status,

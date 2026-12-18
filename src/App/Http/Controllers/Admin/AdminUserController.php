@@ -30,31 +30,42 @@ class AdminUserController extends Controller
             return $this->permissionDenied();
         }
 
-        $search = $request->query('search');
-        $faculty = $request->query('faculty');
+        $summary = [
+            'total' => User::count(),
+            'activos' => User::where('is_active', true)->count(),
+        ];
 
-        $query = User::with(['role', 'roles'])->orderBy('last_name', 'asc');
+        $query = User::with(['role', 'roles'])->orderBy('last_name')->orderBy('id');
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('national_id', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('first_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+        // Cada palabra debe aparecer en nombre, correo o cédula, sin importar tildes ni mayúsculas.
+        $plain = fn (string $sql) => "translate(lower({$sql}), 'áéíóúüñ', 'aeiouun')";
+        foreach (preg_split('/\s+/', trim((string) $request->query('search')), -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            $like = '%'.addcslashes($term, '%_\\').'%';
+            $query->where(function ($q) use ($plain, $like) {
+                foreach (["concat(first_name, ' ', last_name)", 'email', "coalesce(national_id, '')"] as $field) {
+                    $q->orWhereRaw($plain($field).' like '.$plain('?'), [$like]);
+                }
             });
         }
 
-        if ($faculty) {
+        if ($role = $request->query('role')) {
+            $query->where(fn ($q) => $q
+                ->whereHas('role', fn ($r) => $r->where('name', $role))
+                ->orWhereHas('roles', fn ($r) => $r->where('roles.name', $role)));
+        }
+
+        if (in_array($status = $request->query('status'), ['activos', 'bloqueados'], true)) {
+            $query->where('is_active', $status === 'activos');
+        }
+
+        if ($faculty = $request->query('faculty')) {
             $query->where('faculty_institution', $faculty);
         }
 
-        if (! $request->boolean('paginate', false)) {
-            return response()->json($query->get()->map(fn (User $user) => $this->present($user)));
-        }
+        $users = $query->paginate($this->resolvePerPage($request))
+            ->through(fn (User $user) => $this->present($user));
 
-        $users = $query->paginate($this->resolvePerPage($request));
-
-        return response()->json($users->through(fn (User $user) => $this->present($user)));
+        return response()->json($users->toArray() + ['summary' => $summary]);
     }
 
     public function show(Request $request, $id)
@@ -224,7 +235,7 @@ class AdminUserController extends Controller
 
         // Check if user has associated records (solicitudes, hojas de ruta, actas, etc.)
         $hasRequests = MobilizationRequest::where('requester_id', $user->id)
-            ->orWhere('rectorate_approver_id', $user->id)
+            ->orWhere('management_approver_id', $user->id)
             ->exists();
 
         $driverId = Driver::where('user_id', $user->id)->value('id');

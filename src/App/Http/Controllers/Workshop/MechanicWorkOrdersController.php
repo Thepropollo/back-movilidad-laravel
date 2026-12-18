@@ -18,6 +18,7 @@ class MechanicWorkOrdersController extends Controller
             $query->where('responsible_mechanic_id', $user->id);
         }
 
-        return response()->json($query->get());
+        // shortcut: solo alimenta el desplegable de documentos, así que van las 100 últimas; upgrade: búsqueda en servidor.
+        return response()->json($query->limit(100)->get());
     }
 }

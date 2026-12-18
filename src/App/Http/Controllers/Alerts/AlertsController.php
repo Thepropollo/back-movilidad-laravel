@@ -110,8 +110,8 @@ class AlertsController extends Controller
         if (in_array('docente', $canonical, true) || in_array('responsable_facultad', $canonical, true)) {
             $audiences[] = 'docente';
         }
-        if (in_array('vicerrector', $canonical, true)) {
-            $audiences[] = 'vicerrector';
+        if (in_array('gerencia_administrativa', $canonical, true)) {
+            $audiences[] = 'gerencia_administrativa';
         }
         if (in_array('estudiante', $canonical, true)) {
             $audiences[] = 'estudiante';

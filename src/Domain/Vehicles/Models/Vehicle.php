@@ -6,6 +6,7 @@ use Domain\Trips\Models\RouteSheet;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +22,7 @@ use Illuminate\Validation\ValidationException;
     'operational_status',
     'registration_number',
     'seats',
+    'consumption_category_id',
 ])]
 class Vehicle extends Model
 {
@@ -34,6 +36,20 @@ class Vehicle extends Model
     public function legalDocuments(): HasMany
     {
         return $this->hasMany(VehicleLegalDocument::class, 'vehicle_id');
+    }
+
+    public function consumptionCategory(): BelongsTo
+    {
+        return $this->belongsTo(ConsumptionCategory::class);
+    }
+
+    /**
+     * Rendimiento de la categoría; sin categoría se usa el valor general por combustible.
+     */
+    public function kmPerGallon(): float
+    {
+        return $this->consumptionCategory?->km_per_gallon
+            ?? (strtolower((string) $this->fuel_type) === 'diesel' ? 35.0 : 30.0);
     }
 
     /**

@@ -26,20 +26,20 @@ class DashboardMetricsController extends Controller
 
         $focus = (string) $request->query('focus', '');
         $order = match ($focus) {
-            'secretaria' => ['secretaria', 'vicerrector', 'responsable_facultad', 'docente', 'mecanico', 'conductor', 'estudiante'],
-            'vicerrector' => ['vicerrector', 'secretaria', 'responsable_facultad', 'docente', 'mecanico', 'conductor', 'estudiante'],
-            'responsable_facultad' => ['responsable_facultad', 'docente', 'secretaria', 'vicerrector', 'mecanico', 'conductor', 'estudiante'],
-            'docente' => ['docente', 'responsable_facultad', 'secretaria', 'vicerrector', 'mecanico', 'conductor', 'estudiante'],
-            'mecanico' => ['mecanico', 'conductor', 'secretaria', 'vicerrector', 'responsable_facultad', 'docente', 'estudiante'],
-            'conductor' => ['conductor', 'mecanico', 'secretaria', 'vicerrector', 'responsable_facultad', 'docente', 'estudiante'],
-            'estudiante' => ['estudiante', 'docente', 'secretaria', 'vicerrector', 'responsable_facultad', 'mecanico', 'conductor'],
-            default => ['secretaria', 'vicerrector', 'responsable_facultad', 'docente', 'conductor', 'mecanico', 'estudiante'],
+            'secretaria' => ['secretaria', 'gerencia_administrativa', 'responsable_facultad', 'docente', 'mecanico', 'conductor', 'estudiante'],
+            'gerencia_administrativa' => ['gerencia_administrativa', 'secretaria', 'responsable_facultad', 'docente', 'mecanico', 'conductor', 'estudiante'],
+            'responsable_facultad' => ['responsable_facultad', 'docente', 'secretaria', 'gerencia_administrativa', 'mecanico', 'conductor', 'estudiante'],
+            'docente' => ['docente', 'responsable_facultad', 'secretaria', 'gerencia_administrativa', 'mecanico', 'conductor', 'estudiante'],
+            'mecanico' => ['mecanico', 'conductor', 'secretaria', 'gerencia_administrativa', 'responsable_facultad', 'docente', 'estudiante'],
+            'conductor' => ['conductor', 'mecanico', 'secretaria', 'gerencia_administrativa', 'responsable_facultad', 'docente', 'estudiante'],
+            'estudiante' => ['estudiante', 'docente', 'secretaria', 'gerencia_administrativa', 'responsable_facultad', 'mecanico', 'conductor'],
+            default => ['secretaria', 'gerencia_administrativa', 'responsable_facultad', 'docente', 'conductor', 'mecanico', 'estudiante'],
         };
 
         foreach ($order as $role) {
             $payload = match ($role) {
                 'secretaria' => $user->hasRole(['secretaria', 'jefe_transporte']) ? $this->secretaria($user) : null,
-                'vicerrector' => $user->hasRole(['vicerrector', 'rector']) ? $this->vicerrector($user) : null,
+                'gerencia_administrativa' => $user->hasRole(['gerencia_administrativa', 'rector']) ? $this->gerencia_administrativa($user) : null,
                 'responsable_facultad' => $user->hasRole(['responsable_facultad']) ? $this->facultad($user) : null,
                 'docente' => $user->hasRole(['docente', 'solicitante']) ? $this->docente($user) : null,
                 'mecanico' => $user->hasRole(['mecanico']) ? $this->mecanico($user) : null,
@@ -58,8 +58,8 @@ class DashboardMetricsController extends Controller
     private function secretaria(User $user): array
     {
         $pendingAuth = MobilizationRequest::where('status', 'pendiente_secretaria')->count();
-        $pendingRectorate = MobilizationRequest::where('status', 'pendiente_rectorado')->where('mobilization_type', 'externa')->count();
-        $pendingAssign = MobilizationRequest::whereIn('status', ['autorizada_secretaria', 'aprobado_rectorado'])
+        $pendingGerencia = MobilizationRequest::where('status', 'pendiente_gerencia')->where('mobilization_type', 'externa')->count();
+        $pendingAssign = MobilizationRequest::whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia'])
             ->whereDoesntHave('routeSheet')
             ->count();
         $rejectedDrivers = RouteSheet::where('driver_response', 'rechazado')->count();
@@ -83,14 +83,16 @@ class DashboardMetricsController extends Controller
             ->limit(6)
             ->pluck('total', 'faculty_institution')
             ->all();
-        $monthly = RouteSheet::with('request')->get()
-            ->groupBy(fn (RouteSheet $s) => optional($s->request?->departure_date)?->format('Y-m') ?: 's/f')
-            ->map->count()
+        $monthly = RouteSheet::query()
+            ->leftJoin('mobilization_requests', 'mobilization_requests.id', '=', 'route_sheets.request_id')
+            ->selectRaw("coalesce(to_char(mobilization_requests.departure_date, 'YYYY-MM'), 's/f') as month, count(*) as total")
+            ->groupBy('month')
+            ->pluck('total', 'month')
             ->sortKeys()
             ->take(-6)
             ->all();
 
-        $openStatuses = ['pendiente_secretaria', 'pendiente_rectorado', 'autorizada_secretaria', 'aprobado_rectorado', 'aprobada', 'en_ruta'];
+        $openStatuses = ['pendiente_secretaria', 'pendiente_gerencia', 'autorizada_secretaria', 'aprobado_gerencia', 'aprobada', 'en_ruta'];
         $soon = MobilizationRequest::whereIn('status', $openStatuses)
             ->whereBetween('departure_date', [now()->toDateString(), now()->addDays(2)->toDateString()])
             ->count();
@@ -112,7 +114,7 @@ class DashboardMetricsController extends Controller
             ],
             'queue' => array_values(array_filter([
                 $pendingAuth ? $this->queueItem('auth', 'Autorizar solicitudes', $pendingAuth, '/app/secretaria/autorizar', 'Internas y externas, sin oficio físico.') : null,
-                $pendingRectorate ? $this->queueItem('vic', 'Externas en Vicerrectorado', $pendingRectorate, '/app/secretaria/solicitudes', 'Solicitudes externas que esperan visto bueno de Vicerrectorado.') : null,
+                $pendingGerencia ? $this->queueItem('vic', 'Externas en Gerencia Administrativa', $pendingGerencia, '/app/secretaria/solicitudes', 'Solicitudes externas que esperan visto bueno de la Gerencia Administrativaado.') : null,
                 $pendingAssign ? $this->queueItem('assign', 'Asignar conductor y vehículo', $pendingAssign, '/app/secretaria/asignar', 'Solicitudes autorizadas sin conductor ni vehículo asignado.') : null,
                 $soon ? $this->queueItem('soon', 'Priorizar salidas próximas', $soon, '/app/secretaria/agenda', 'Agenda de las próximas 48 horas.') : null,
                 $fleetAlerts ? $this->queueItem('fleet', 'Atender mantenimiento', $fleetAlerts, '/app/secretaria/taller', 'Vehículos con cambio de aceite vencido, taller abierto o novedad sin resolver.') : null,
@@ -134,12 +136,12 @@ class DashboardMetricsController extends Controller
         ];
     }
 
-    private function vicerrector(User $user): array
+    private function gerencia_administrativa(User $user): array
     {
-        $pending = MobilizationRequest::where('status', 'pendiente_rectorado')->where('mobilization_type', 'externa')->count();
-        $approved = MobilizationRequest::where('mobilization_type', 'externa')->whereIn('status', ['aprobado_rectorado', 'aprobada'])->count();
+        $pending = MobilizationRequest::where('status', 'pendiente_gerencia')->where('mobilization_type', 'externa')->count();
+        $approved = MobilizationRequest::where('mobilization_type', 'externa')->whereIn('status', ['aprobado_gerencia', 'aprobada'])->count();
         $rejected = MobilizationRequest::where('mobilization_type', 'externa')
-            ->whereIn('status', ['rechazada', 'rechazado_rectorado', 'rechazada_rectorado'])
+            ->whereIn('status', ['rechazada', 'rechazado_gerencia', 'rechazada_gerencia'])
             ->count();
         $thisMonth = MobilizationRequest::where('mobilization_type', 'externa')
             ->whereMonth('departure_date', now()->month)
@@ -161,26 +163,26 @@ class DashboardMetricsController extends Controller
 
         return [
             'title' => 'Autorización de viajes externos',
-            'subtitle' => 'Constancia de vistos buenos y rechazos de Vicerrectorado.',
+            'subtitle' => 'Constancia de vistos buenos y rechazos de la Gerencia Administrativa.',
             'period' => now()->format('Y-m'),
             'kpis' => [
-                $this->kpi('pendientes', 'Por aprobar', $pending, $pending ? 'warn' : 'ok', '/app/vicerrector/pendientes', 'Bandeja de externas'),
-                $this->kpi('aprobadas', 'Externas autorizadas', $approved, 'ok', '/app/vicerrector/historial'),
-                $this->kpi('rechazadas', 'Externas rechazadas', $rejected, $rejected ? 'danger' : 'ok', '/app/vicerrector/historial'),
-                $this->kpi('mes', 'Externas del mes', $thisMonth, 'info', '/app/vicerrector/reportes'),
+                $this->kpi('pendientes', 'Por aprobar', $pending, $pending ? 'warn' : 'ok', '/app/gerencia-administrativa/pendientes', 'Bandeja de externas'),
+                $this->kpi('aprobadas', 'Externas autorizadas', $approved, 'ok', '/app/gerencia-administrativa/historial'),
+                $this->kpi('rechazadas', 'Externas rechazadas', $rejected, $rejected ? 'danger' : 'ok', '/app/gerencia-administrativa/historial'),
+                $this->kpi('mes', 'Externas del mes', $thisMonth, 'info', '/app/gerencia-administrativa/reportes'),
             ],
             'queue' => array_values(array_filter([
-                $pending ? $this->queueItem('vic', 'Revisar viajes externos', $pending, '/app/vicerrector/pendientes', 'Destino, fechas y justificación académica.') : null,
+                $pending ? $this->queueItem('vic', 'Revisar viajes externos', $pending, '/app/gerencia-administrativa/pendientes', 'Destino, fechas y justificación académica.') : null,
             ])),
             'charts' => [
                 $this->chart('por_facultad', 'Externas por facultad', $byFaculty),
                 $this->chart('por_estado', 'Externas por estado', $byStatus),
             ],
             'recent' => MobilizationRequest::with('routeSheet')->where('mobilization_type', 'externa')->orderByDesc('id')->limit(5)->get()
-                ->map(fn ($r) => RequestWorkflow::card($r, '/app/vicerrector/pendientes')),
+                ->map(fn ($r) => RequestWorkflow::card($r, '/app/gerencia-administrativa/pendientes')),
             'exports' => [
-                ['label' => 'Informe mensual', 'kind' => 'mensual', 'href' => '/app/vicerrector/reportes'],
-                ['label' => 'Documentos PDF', 'kind' => 'documentos', 'href' => '/app/vicerrector/documentos'],
+                ['label' => 'Informe mensual', 'kind' => 'mensual', 'href' => '/app/gerencia-administrativa/reportes'],
+                ['label' => 'Documentos PDF', 'kind' => 'documentos', 'href' => '/app/gerencia-administrativa/documentos'],
             ],
         ];
     }
@@ -188,10 +190,10 @@ class DashboardMetricsController extends Controller
     private function facultad(User $user): array
     {
         $base = MobilizationRequest::whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
-        $pending = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_rectorado'])->count();
-        $approved = (clone $base)->whereIn('status', ['autorizada_secretaria', 'aprobado_rectorado', 'aprobada', 'en_ruta', 'finalizada'])->count();
+        $pending = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_gerencia'])->count();
+        $approved = (clone $base)->whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia', 'aprobada', 'en_ruta', 'finalizada'])->count();
         $thisMonth = (clone $base)->whereMonth('departure_date', now()->month)->whereYear('departure_date', now()->year)->count();
-        $soon = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_rectorado', 'autorizada_secretaria', 'aprobado_rectorado', 'aprobada', 'en_ruta'])
+        $soon = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_gerencia', 'autorizada_secretaria', 'aprobado_gerencia', 'aprobada', 'en_ruta'])
             ->whereBetween('departure_date', [now()->toDateString(), now()->addDays(2)->toDateString()])
             ->count();
         $byStatus = (clone $base)->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status')->all();
@@ -228,8 +230,8 @@ class DashboardMetricsController extends Controller
     private function docente(User $user): array
     {
         $base = MobilizationRequest::where('requester_id', $user->id);
-        $pending = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_rectorado'])->count();
-        $approved = (clone $base)->whereIn('status', ['aprobada', 'autorizada_secretaria', 'aprobado_rectorado', 'en_ruta'])->count();
+        $pending = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_gerencia'])->count();
+        $approved = (clone $base)->whereIn('status', ['aprobada', 'autorizada_secretaria', 'aprobado_gerencia', 'en_ruta'])->count();
         $thisMonth = (clone $base)->whereMonth('departure_date', now()->month)->whereYear('departure_date', now()->year)->count();
         $invitePending = PassengerManifest::whereIn('request_id', (clone $base)->select('id'))
             ->where('invitation_status', 'invitado')

@@ -16,36 +16,29 @@ class DriverFuelOrdersController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        // Si es el Jefe de Transporte, devolvemos todos los vales
-        if ($user->hasPermission('combustible.gestionar')) {
-            $fuelOrders = FuelOrder::with([
-                'routeSheet.vehicle',
-                'routeSheet.driver.user',
-                'routeSheet.request',
-                'station',
-            ])->orderBy('id', 'desc')->get();
+        $query = FuelOrder::query();
 
-            return response()->json($fuelOrders);
+        // Transporte ve todos los vales; el conductor solo los de sus hojas de ruta.
+        if (! $user->hasPermission('combustible.gestionar')) {
+            $driverId = Driver::where('user_id', $user->id)->value('id') ?? 0;
+            $query->whereHas('routeSheet', fn ($sheet) => $sheet->where('driver_id', $driverId));
         }
 
-        // Si es un conductor, filtramos por su ID de conductor
-        $driver = Driver::where('user_id', $user->id)->first();
-        if (! $driver) {
-            return response()->json([]);
+        $summary = [
+            'total' => (clone $query)->count(),
+            'emitidas' => (clone $query)->where('order_status', 'emitida')->count(),
+            'despachadas' => (clone $query)->where('order_status', 'despachada')->count(),
+            'galones' => (float) (clone $query)->sum('authorized_gallons'),
+        ];
+
+        if ($request->boolean('activos')) {
+            $query->where('order_status', '!=', 'despachada');
         }
 
-        $fuelOrders = FuelOrder::with([
-            'routeSheet.vehicle',
-            'routeSheet.driver.user',
-            'routeSheet.request',
-            'station',
-        ])
-            ->whereHas('routeSheet', function ($query) use ($driver) {
-                $query->where('driver_id', $driver->id);
-            })
-            ->orderBy('id', 'desc')
-            ->get();
+        $fuelOrders = $query->with(['routeSheet.vehicle', 'routeSheet.driver.user', 'routeSheet.request', 'station'])
+            ->orderByDesc('id')
+            ->paginate($this->resolvePerPage($request));
 
-        return response()->json($fuelOrders);
+        return response()->json($fuelOrders->toArray() + ['summary' => $summary]);
     }
 }

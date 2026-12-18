@@ -42,7 +42,8 @@ class CloseWorkOrderController extends Controller
         $workOrder = $this->action->execute(
             workOrderId: (int) $id,
             suppliesUsed: $request->input('insumos_utilizados'),
-            workPerformed: trim((string) $request->input('trabajo_realizado'))
+            workPerformed: trim((string) $request->input('trabajo_realizado')),
+            userId: $user->id
         );
 
         return response()->json([

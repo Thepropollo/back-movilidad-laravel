@@ -28,7 +28,9 @@ class DriverFuelOrdersAccessTest extends TestCase
 
         $this->getJson('/api/mis-ordenes-combustible')
             ->assertOk()
-            ->assertJsonCount($total);
+            ->assertJsonPath('total', $total)
+            ->assertJsonPath('summary.total', $total)
+            ->assertJsonCount(min($total, 10), 'data');
     }
 
     public function test_user_without_conductor_or_fuel_permissions_gets_empty_list(): void
@@ -39,6 +41,7 @@ class DriverFuelOrdersAccessTest extends TestCase
 
         $this->getJson('/api/mis-ordenes-combustible')
             ->assertOk()
-            ->assertExactJson([]);
+            ->assertJsonPath('total', 0)
+            ->assertJsonPath('data', []);
     }
 }

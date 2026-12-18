@@ -44,6 +44,13 @@ class RouteMapController extends Controller
                 'first_name' => $sheet->driver->user->first_name,
                 'last_name' => $sheet->driver->user->last_name,
             ] : null,
+            // La ubicación en vivo solo la ve quien gestiona o aprueba viajes, y solo mientras está en curso.
+            'position' => $sheet->trip_status === 'en_ruta' && $sheet->last_position_at
+                && $request->user()->hasPermission(['hojas_ruta.gestionar', 'viajes.aprobar']) ? [
+                    'latitude' => (float) $sheet->last_latitude,
+                    'longitude' => (float) $sheet->last_longitude,
+                    'age_seconds' => (int) $sheet->last_position_at->diffInSeconds(now()),
+                ] : null,
             'stops' => $sheet->stops->map(fn ($s) => [
                 'id' => $s->id,
                 'sequence' => $s->sequence,

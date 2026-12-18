@@ -19,7 +19,7 @@ class PermissionGatingTest extends TestCase
 
     private const ROLE_NAMES = [
         'administrador', 'secretaria', 'conductor', 'mecanico', 'docente',
-        'responsable_facultad', 'vicerrector', 'estudiante',
+        'responsable_facultad', 'gerencia_administrativa', 'estudiante',
         'solicitante', 'rector', 'jefe_transporte', 'chofer', 'pasajero',
     ];
 
@@ -77,7 +77,7 @@ class PermissionGatingTest extends TestCase
         $this->getJson('/api/reportes/viajes')->assertOk();
         $this->getJson('/api/reportes/mensual')->assertOk();
 
-        Sanctum::actingAs($this->makeUser(['vicerrector']));
+        Sanctum::actingAs($this->makeUser(['gerencia_administrativa']));
         $this->getJson('/api/reportes/viajes')->assertOk();
         $this->getJson('/api/reportes/mensual')->assertOk();
     }
@@ -129,26 +129,26 @@ class PermissionGatingTest extends TestCase
         $this->getJson('/api/tarifas')->assertOk();
     }
 
-    public function test_removing_informes_viajes_from_vicerrector_blocks_controller_and_restoring_allows(): void
+    public function test_removing_informes_viajes_from_gerencia_administrativa_blocks_controller_and_restoring_allows(): void
     {
-        $vicerrector = Role::where('name', 'vicerrector')->firstOrFail();
-        $vicerrectorUser = $this->makeUser(['vicerrector']);
+        $gerencia = Role::where('name', 'gerencia_administrativa')->firstOrFail();
+        $gerenciaUser = $this->makeUser(['gerencia_administrativa']);
         $admin = $this->makeUser(['administrador']);
 
-        Sanctum::actingAs($vicerrectorUser);
+        Sanctum::actingAs($gerenciaUser);
         $this->getJson('/api/reportes/viajes')->assertOk();
 
-        $keys = array_values(array_diff($vicerrector->permissions()->pluck('key')->all(), ['informes.viajes']));
+        $keys = array_values(array_diff($gerencia->permissions()->pluck('key')->all(), ['informes.viajes']));
         Sanctum::actingAs($admin);
-        $this->putPermissions($vicerrector->id, $keys)->assertOk();
+        $this->putPermissions($gerencia->id, $keys)->assertOk();
 
-        Sanctum::actingAs($vicerrectorUser);
+        Sanctum::actingAs($gerenciaUser);
         $this->getJson('/api/reportes/viajes')->assertForbidden();
 
         Sanctum::actingAs($admin);
-        $this->putPermissions($vicerrector->id, array_merge($keys, ['informes.viajes']))->assertOk();
+        $this->putPermissions($gerencia->id, array_merge($keys, ['informes.viajes']))->assertOk();
 
-        Sanctum::actingAs($vicerrectorUser);
+        Sanctum::actingAs($gerenciaUser);
         $this->getJson('/api/reportes/viajes')->assertOk();
     }
 

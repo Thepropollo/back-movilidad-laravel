@@ -48,7 +48,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertContains('Salidas del mes', $labels);
     }
 
-    public function test_facultad_y_vicerrector_tienen_tablero_con_constancia(): void
+    public function test_facultad_y_gerencia_administrativa_tienen_tablero_con_constancia(): void
     {
         $this->actingAsEmail('decano@uleam.edu.ec');
         $facultad = $this->getJson('/api/dashboard/metrics?focus=responsable_facultad')->assertOk();
@@ -56,8 +56,8 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertGreaterThanOrEqual(4, count($facultad->json('kpis')));
         $this->assertNotEmpty($facultad->json('recent'));
 
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
-        $vic = $this->getJson('/api/dashboard/metrics?focus=vicerrector')->assertOk();
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
+        $vic = $this->getJson('/api/dashboard/metrics?focus=gerencia_administrativa')->assertOk();
         $this->assertSame('Autorización de viajes externos', $vic->json('title'));
         $labels = collect($vic->json('kpis'))->pluck('label')->all();
         $this->assertContains('Por aprobar', $labels);
@@ -221,7 +221,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
     public function test_nombre_de_autoridad_no_aparece_en_docx_sin_firma(): void
     {
         $documentId = $this->crearOrdenParaFirma('PORTOVIEJO AUTORIDAD');
-        $autoridad = User::where('email', 'vicerrector@uleam.edu.ec')->firstOrFail();
+        $autoridad = User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail();
         $nombre = trim($autoridad->first_name.' '.$autoridad->last_name);
 
         $sinFirma = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
@@ -486,9 +486,9 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('document.id');
     }
 
-    public function test_vicerrector_no_puede_exportar_flota(): void
+    public function test_gerencia_administrativa_no_puede_exportar_flota(): void
     {
-        $this->actingAsEmail('vicerrector@uleam.edu.ec');
+        $this->actingAsEmail('gerencia@uleam.edu.ec');
         $this->getJson('/api/reportes/flota')->assertForbidden();
         $this->get('/api/reportes/mensual?format=pdf')->assertOk();
     }

@@ -22,7 +22,7 @@ class ReportsController extends Controller
             return $this->permissionDenied();
         }
 
-        $query = MobilizationRequest::with(['requester', 'secretariaApprover', 'rectorateApprover', 'routeSheet.vehicle', 'routeSheet.driver.user']);
+        $query = MobilizationRequest::with(['requester', 'secretariaApprover', 'managementApprover', 'routeSheet.vehicle', 'routeSheet.driver.user']);
 
         if ($user->hasPermission('solicitudes.crear') && ! $user->hasPermission(['hojas_ruta.gestionar', 'solicitudes.ver_facultad', 'viajes.aprobar'])) {
             $query->where('requester_id', $user->id);

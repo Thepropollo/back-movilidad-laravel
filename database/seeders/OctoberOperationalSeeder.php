@@ -48,7 +48,7 @@ class OctoberOperationalSeeder extends Seeder
 
         DB::transaction(function (): void {
             $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->first();
-            $vicerrector = User::where('email', 'vicerrector@uleam.edu.ec')->first();
+            $gerencia = User::where('email', 'gerencia@uleam.edu.ec')->first();
             $mecanico = User::where('email', 'mecanico@uleam.edu.ec')->first();
             $docenteInformatica = User::where('email', 'docente@uleam.edu.ec')->first();
             $decano = User::where('email', 'decano@uleam.edu.ec')->first();
@@ -479,7 +479,7 @@ class OctoberOperationalSeeder extends Seeder
                         'status' => $item['status'],
                         'occupant_count' => $item['ocupantes'],
                         'secretaria_approver_id' => $secretaria?->id,
-                        'rectorate_approver_id' => $item['tipo'] === 'externa' ? $vicerrector?->id : null,
+                        'management_approver_id' => $item['tipo'] === 'externa' ? $gerencia?->id : null,
                         'created_at' => $dep->copy()->subDays(4),
                     ]
                 );
@@ -572,7 +572,7 @@ class OctoberOperationalSeeder extends Seeder
                     'status' => 'en_ruta', // ¡En ruta hoy!
                     'occupant_count' => 5,
                     'secretaria_approver_id' => $secretaria?->id,
-                    'rectorate_approver_id' => $vicerrector?->id,
+                    'management_approver_id' => $gerencia?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-14 10:00:00')),
                 ]
             );
@@ -758,7 +758,7 @@ class OctoberOperationalSeeder extends Seeder
                 ]
             );
 
-            // 10. BANDEJA DE VICERRECTORADO: Comisiones externas pendientes de firma
+            // 10. BANDEJA DE GERENCIA ADMINISTRATIVA: Comisiones externas pendientes de firma
             MobilizationRequest::firstOrCreate(
                 [
                     'travel_reason' => 'Representación institucional en la Cumbre de Decanos de Ingeniería del Ecuador en Cuenca.',
@@ -775,7 +775,7 @@ class OctoberOperationalSeeder extends Seeder
                     'return_time' => '20:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 380.00,
-                    'status' => 'pendiente_rectorado', // En espera de visto bueno de Vicerrector
+                    'status' => 'pendiente_gerencia', // En espera de visto bueno de la Gerencia Administrativa
                     'occupant_count' => 4,
                     'secretaria_approver_id' => $secretaria?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-16 15:45:00')),
@@ -798,7 +798,7 @@ class OctoberOperationalSeeder extends Seeder
                     'return_time' => '19:00:00',
                     'estimated_days' => 3,
                     'projected_cost' => 420.00,
-                    'status' => 'pendiente_rectorado',
+                    'status' => 'pendiente_gerencia',
                     'occupant_count' => 6,
                     'secretaria_approver_id' => $secretaria?->id,
                     'created_at' => Carbon::parse(self::desplazar('2026-10-17 14:00:00')),

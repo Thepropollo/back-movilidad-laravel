@@ -140,36 +140,36 @@ class GenerateAlertsAction
             );
         }
 
-        foreach (MobilizationRequest::with(['requester.roles', 'requester.role'])->where('status', 'pendiente_rectorado')->get() as $request) {
+        foreach (MobilizationRequest::with(['requester.roles', 'requester.role'])->where('status', 'pendiente_gerencia')->get() as $request) {
             $detail = $this->requestDetail($request, 'Aprobar o rechazar viaje externo');
             $this->upsert(
                 key: 'vic:'.$request->id,
-                type: 'viaje_vicerrector',
+                type: 'viaje_gerencia',
                 severity: 'alta',
                 title: 'Viaje externo por aprobar',
                 message: $this->tripHeadline($request),
-                route: '/app/vicerrector/pendientes',
+                route: '/app/gerencia-administrativa/pendientes',
                 entityId: $request->id,
-                audience: 'vicerrector',
+                audience: 'gerencia_administrativa',
                 detail: $detail,
             );
             $this->upsert(
                 key: 'vic-sec:'.$request->id,
-                type: 'viaje_vicerrector',
+                type: 'viaje_gerencia',
                 severity: 'media',
-                title: 'Externa en Vicerrectorado',
+                title: 'Externa en Gerencia Administrativa',
                 message: $this->tripHeadline($request),
                 route: '/app/secretaria/solicitudes',
                 entityId: $request->id,
                 audience: 'secretaria',
-                detail: $this->requestDetail($request, 'Esperar visto bueno de Vicerrectorado'),
+                detail: $this->requestDetail($request, 'Esperar visto bueno de la Gerencia Administrativa'),
             );
             $this->notifyRequester(
                 $request,
                 'req-vic:'.$request->id,
                 'solicitud_en_tramite',
                 'media',
-                'Su viaje externo espera Vicerrectorado',
+                'Su viaje externo espera a la Gerencia Administrativa',
                 'Secretaría ya autorizó. Falta el visto bueno académico.',
                 'Ver flujo del proceso'
             );
@@ -177,7 +177,7 @@ class GenerateAlertsAction
 
         foreach (
             MobilizationRequest::with(['requester.roles', 'requester.role'])
-                ->whereIn('status', ['autorizada_secretaria', 'aprobado_rectorado'])
+                ->whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia'])
                 ->whereDoesntHave('routeSheet')
                 ->get() as $request
         ) {

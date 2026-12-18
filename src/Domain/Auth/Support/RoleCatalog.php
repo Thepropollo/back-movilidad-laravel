@@ -20,7 +20,7 @@ final class RoleCatalog
 
     public const RESPONSABLE_FACULTAD = 'responsable_facultad';
 
-    public const VICERRECTOR = 'vicerrector';
+    public const GERENCIA_ADMINISTRATIVA = 'gerencia_administrativa';
 
     public const ESTUDIANTE = 'estudiante';
 
@@ -37,7 +37,7 @@ final class RoleCatalog
         self::SUPERVISOR_TRANSPORTE => 'Supervisor de transporte',
         self::DOCENTE => 'Docente',
         self::RESPONSABLE_FACULTAD => 'Responsable de facultad',
-        self::VICERRECTOR => 'Vicerrector',
+        self::GERENCIA_ADMINISTRATIVA => 'Gerencia Administrativa',
         self::ESTUDIANTE => 'Estudiante',
     ];
 
@@ -58,7 +58,7 @@ final class RoleCatalog
         'jefe_transporte' => self::SECRETARIA,
         'chofer' => self::CONDUCTOR,
         'solicitante' => self::DOCENTE,
-        'rector' => self::VICERRECTOR,
+        'rector' => self::GERENCIA_ADMINISTRATIVA,
         'pasajero' => self::ESTUDIANTE,
     ];
 
