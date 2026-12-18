@@ -305,6 +305,19 @@ class GenerateInstitutionalDocumentAction
         // Nombre de autoridad solo cuando ya firmó su espacio; sin firma la celda queda como en la plantilla.
         $autoridad = $this->signedRows()['autoridad'] ?? null;
         $requester = $request->requester;
+        $this->assertRequired([
+            'Solicitud: origen' => $request->origin,
+            'Solicitud: destino' => $request->destination,
+            'Solicitud: fecha de salida' => $request->departure_date,
+            'Solicitud: fecha de retorno' => $request->return_date,
+            'Solicitud: motivo' => $request->travel_reason,
+            'Solicitud: cargo del solicitante' => $requester?->job_title,
+            'Hoja de ruta: chofer' => $this->personName($driverUser),
+            'Chofer: cédula' => $driverUser?->national_id,
+            'Chofer: tipo de licencia' => $license?->license_type,
+            'Vehículo: placa' => $vehicle?->plate,
+            'Vehículo: matrícula' => $vehicle?->registration_number,
+        ]);
 
         $template->setRight('No.', str_pad((string) $request->id, 3, '0', STR_PAD_LEFT));
         $template->setRight('Ciudad', $request->origin);
@@ -378,6 +391,19 @@ class GenerateInstitutionalDocumentAction
         return trim(($user?->first_name.' '.$user?->last_name) ?: '');
     }
 
+    /**
+     * No emite el documento si falta un dato obligatorio (evita rellenar con PENDING_DATA).
+     *
+     * @param  array<string, mixed>  $required  ['Etiqueta' => valor]
+     */
+    private function assertRequired(array $required): void
+    {
+        $missing = array_keys(array_filter($required, fn ($value) => $value === null || (is_string($value) && trim($value) === '')));
+        if ($missing !== []) {
+            throw ValidationException::withMessages(['request_id' => ['Faltan datos para generar este documento: '.implode(', ', $missing).'.']]);
+        }
+    }
+
     private const HOJA_ACTIVITY_LABELS = [
         'visitas_academicas' => 'VISITAS ACADÉMICAS',
         'clases_practicas' => 'CLASES PRÁCTICAS',
@@ -406,6 +432,17 @@ class GenerateInstitutionalDocumentAction
         $driver = $sheet->driver?->user;
         $requester = $request->requester;
         $secretaria = $request->secretariaApprover ?? null;
+        $this->assertRequired([
+            'Vehículo: placa' => $vehicle?->plate,
+            'Chofer' => $this->personName($driver),
+            'Destino' => $request->destination,
+            'Fecha de salida' => $request->departure_date,
+            'Fecha de retorno' => $request->return_date,
+            'Hora de salida' => $request->departure_time,
+            'Hora de llegada' => $request->return_time,
+            'Kilometraje inicial' => $sheet->initial_mileage,
+            'Comisionado: nombre' => $this->personName($requester),
+        ]);
 
         $template->setInline('VEHÍCULO UTILIZADO', trim(($vehicle?->brand.' '.$vehicle?->model) ?: ''));
         $template->setInline('PLACA', $vehicle?->plate);

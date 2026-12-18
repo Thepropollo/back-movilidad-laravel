@@ -157,9 +157,14 @@ class OctoberOperationalSeeder extends Seeder
                     ]
                 );
                 $userChofer->syncRoleNames(['conductor'], 'conductor');
-                $choferes[] = Driver::firstOrCreate(
+                $choferes[] = $chofer = Driver::firstOrCreate(
                     ['user_id' => $userChofer->id],
                     ['contract_type' => $contrato, 'is_available' => false]
+                );
+                // La orden de movilización exige tipo de licencia del chofer.
+                DriverLicense::firstOrCreate(
+                    ['driver_id' => $chofer->id],
+                    ['license_type' => 'C', 'current_points' => 30, 'expiration_date' => now()->addYears(5)->toDateString()]
                 );
             }
             [$conductor1, $conductor2] = $choferes;
@@ -662,7 +667,7 @@ class OctoberOperationalSeeder extends Seeder
                     'vehicle_id' => $vehiculoBus->id,
                     'driver_id' => $conductor2->id,
                     'transport_chief_id' => $secretaria?->id ?? 1,
-                    'initial_mileage' => null,
+                    'initial_mileage' => 10000,
                     'final_mileage' => null,
                     'trip_status' => 'programado', // Salida en 48 horas lista
                     'driver_response' => 'aceptado',
@@ -701,7 +706,7 @@ class OctoberOperationalSeeder extends Seeder
                     'vehicle_id' => $vehiculoVan->id,
                     'driver_id' => $conductor1->id,
                     'transport_chief_id' => $secretaria?->id ?? 1,
-                    'initial_mileage' => null,
+                    'initial_mileage' => 10000,
                     'final_mileage' => null,
                     'trip_status' => 'programado',
                     'driver_response' => 'pendiente', // Chofer tiene que aceptar en su panel

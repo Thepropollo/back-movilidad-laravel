@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
+use Domain\Auth\Models\DriverLicense;
 use Domain\Requests\Actions\GenerateInstitutionalDocumentAction;
 use Domain\Requests\Actions\SignInstitutionalDocumentAction;
 use Domain\Requests\Models\DocumentSignature;
@@ -25,6 +26,11 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        // El chofer de los fixtures debe tener licencia: la orden exige su tipo.
+        DriverLicense::firstOrCreate(
+            ['driver_id' => Driver::query()->value('id')],
+            ['license_type' => 'E', 'current_points' => 30, 'expiration_date' => now()->addYears(5)->toDateString()]
+        );
     }
 
     public function test_asignar_no_exige_orden_firmada(): void
@@ -41,7 +47,9 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     public function test_firmar_orden_sin_chofer_y_vehiculo_asignados_falla(): void
     {
         $request = $this->solicitudAprobada();
+        $this->asignar($request);
         $orden = $this->ordenGenerada($request);
+        RouteSheet::where('request_id', $request->id)->delete();
         $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
 
         $this->expectException(ValidationException::class);
@@ -51,9 +59,9 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     public function test_firmar_orden_asignada_incluye_chofer_y_placa_en_el_documento(): void
     {
         $request = $this->solicitudAprobada();
+        $sheet = $this->asignar($request);
         $orden = $this->ordenGenerada($request);
         $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
-        $sheet = $this->asignar($request);
 
         $firma = app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
 
@@ -92,9 +100,9 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     public function test_firmar_orden_sin_cargo_del_solicitante_falla_con_mensaje(): void
     {
         $request = $this->solicitudAprobada();
-        $request->requester->update(['job_title' => null]);
-        $orden = $this->ordenGenerada($request);
         $this->asignar($request);
+        $orden = $this->ordenGenerada($request);
+        $request->requester->update(['job_title' => null]);
         $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
 
         try {
@@ -110,8 +118,8 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     {
         $request = $this->solicitudAprobada();
         $this->assertNull($request->communication_number);
-        $orden = $this->ordenGenerada($request);
         $this->asignar($request);
+        $orden = $this->ordenGenerada($request);
         $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
 
         app(SignInstitutionalDocumentAction::class)->execute($orden, $secretaria, 'autoridad');
@@ -179,8 +187,8 @@ class OrdenMovilizacionFirmaAsignacionTest extends TestCase
     {
         return [
             'request_id' => $request->id,
-            'vehicle_id' => Vehicle::query()->value('id'),
-            'driver_id' => Driver::query()->value('id'),
+            'vehicle_id' => Vehicle::query()->where('operational_status', 'disponible')->value('id'),
+            'driver_id' => Driver::query()->where('is_available', true)->whereHas('licenses')->value('id'),
         ];
     }
 }

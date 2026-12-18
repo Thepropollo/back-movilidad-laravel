@@ -7,11 +7,12 @@ use Domain\Requests\Models\GeneratedDocument;
 use Domain\Requests\Models\MobilizationRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\FirmaOrdenMovilizacion;
 use Tests\TestCase;
 
 class InstitutionalReportsAndDashboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use FirmaOrdenMovilizacion, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -162,6 +163,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $created = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -199,6 +201,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $primera = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -398,6 +401,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
+        $this->asignarHojaRutaDisponible($requestId);
         $documentId = $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
             'request_id' => $requestId,
@@ -473,13 +477,8 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
-        \Domain\Requests\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
         // La orden se firma después de asignar chofer y vehículo.
-        $this->postJson('/api/hojas-ruta', [
-            'request_id' => $requestId,
-            'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
-            'driver_id' => \Domain\Auth\Models\Driver::query()->value('id'),
-        ])->assertSuccessful();
+        $this->asignarHojaRutaDisponible($requestId);
 
         return $this->postJson('/api/documentos/generar', [
             'type' => 'orden_movilizacion',
