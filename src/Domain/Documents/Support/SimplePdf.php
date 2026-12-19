@@ -160,106 +160,31 @@ final class SimplePdf
         $this->y -= 8;
     }
 
+    /** Recuadros de firma en papel (sin datos digitales). */
     public function signatures(string ...$names): void
     {
-        $slots = [];
-        foreach ($names as $i => $name) {
-            $slots[] = ['key' => 'slot_'.$i, 'label' => $name];
-        }
-        $this->signatureStamps($slots, []);
-    }
-
-    /**
-     * @param  list<array{key: string, label: string}>  $slots
-     * @param  array<string, array{name?: string, national_id?: string, signed_at?: string, hash?: string, qr?: list<list<bool>>}>  $signed
-     */
-    public function signatureStamps(array $slots, array $signed = []): void
-    {
-        if ($slots === []) {
+        if ($names === []) {
             return;
         }
-        $this->heading('Firmas digitales');
-        $this->note('Al aceptar, la cuenta en sesión estampa un código QR. No es el certificado acreditado de ULEAM.');
+        $this->heading('Firmas');
         $gap = 8;
-        $width = min(190, ($this->innerWidth() - ($gap * (count($slots) - 1))) / max(1, count($slots)));
+        $width = min(190, ($this->innerWidth() - ($gap * (count($names) - 1))) / count($names));
         $boxH = 96;
         $this->ensureSpace($boxH + 8);
         $x = $this->margin;
         $top = $this->y;
-        foreach ($slots as $slot) {
+        foreach ($names as $name) {
             if ($x + $width > $this->pageW - $this->margin + 2) {
                 $this->y = $top - $boxH - 8;
                 $this->ensureSpace($boxH + 8);
                 $x = $this->margin;
                 $top = $this->y;
             }
-            $data = $signed[$slot['key']] ?? null;
-            if ($data) {
-                $this->fillRect($x, $top - $boxH, $width, $boxH, 0.93, 0.97, 0.94);
-            }
             $this->strokeRect($x, $top - $boxH, $width, $boxH);
-            $this->ops[] = $this->textOp($x + 6, $top - 12, 7, true, $slot['label']);
-            if ($data) {
-                $qr = $data['qr'] ?? [];
-                $qrSize = $qr !== [] ? min(52, $width - 18) : 0;
-                $textW = $width - $qrSize - 16;
-                $this->ops[] = $this->textOp($x + 6, $top - 26, 8, true, 'FIRMA QR');
-                $this->ops[] = $this->textOp($x + 6, $top - 40, 8, false, $this->clip((string) ($data['name'] ?? ''), $textW, 8));
-                $this->ops[] = $this->textOp($x + 6, $top - 52, 7, false, $this->clip('CI: '.$this->plain($data['national_id'] ?? ''), $textW, 7));
-                $this->ops[] = $this->textOp($x + 6, $top - 64, 7, false, $this->clip((string) ($data['signed_at'] ?? ''), $textW, 7));
-                $this->ops[] = $this->textOp($x + 6, $top - 78, 6, false, $this->clip('Cuenta verificada', $textW, 6));
-                if ($qrSize > 0) {
-                    $this->drawQr($x + $width - $qrSize - 6, $top - $boxH + 8, $qr, $qrSize);
-                }
-            } else {
-                $this->ops[] = $this->textOp($x + 6, $top - 48, 8, false, 'Pendiente de aceptar');
-            }
+            $this->ops[] = $this->textOp($x + 6, $top - 12, 7, true, $name);
             $x += $width + $gap;
         }
         $this->y = $top - $boxH - 10;
-    }
-
-    /**
-     * QR con texto al lado, en flujo normal (avanza el cursor vertical).
-     *
-     * @param  list<list<bool>>  $matrix
-     */
-    public function qr(array $matrix, string $caption, float $size = 70): void
-    {
-        $this->ensureSpace($size + 12);
-        $this->drawQr($this->margin, $this->y - $size, $matrix, $size);
-        $this->ops[] = $this->textOp($this->margin + $size + 10, $this->y - 14, 8, false, $this->clip($caption, $this->innerWidth() - $size - 16, 8));
-        $this->y -= $size + 10;
-    }
-
-    /**
-     * @param  list<list<bool>>  $matrix
-     */
-    private function drawQr(float $x, float $yBottom, array $matrix, float $size): void
-    {
-        $modules = count($matrix);
-        if ($modules < 1) {
-            return;
-        }
-        $cell = $size / $modules;
-        $this->fillRect($x, $yBottom, $size, $size, 1, 1, 1);
-        for ($row = 0; $row < $modules; $row++) {
-            $line = $matrix[$row];
-            for ($col = 0; $col < $modules; $col++) {
-                if (empty($line[$col])) {
-                    continue;
-                }
-                $this->fillRect(
-                    $x + ($col * $cell),
-                    $yBottom + (($modules - 1 - $row) * $cell),
-                    $cell,
-                    $cell,
-                    0.07,
-                    0.20,
-                    0.40
-                );
-            }
-        }
     }
 
     public function note(string $text): void

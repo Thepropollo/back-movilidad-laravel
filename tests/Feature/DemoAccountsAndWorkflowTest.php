@@ -8,12 +8,12 @@ use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
-use Tests\Concerns\FirmaOrdenMovilizacion;
+use Tests\Concerns\AsignaHojaRuta;
 use Tests\TestCase;
 
 class DemoAccountsAndWorkflowTest extends TestCase
 {
-    use FirmaOrdenMovilizacion, RefreshDatabase;
+    use AsignaHojaRuta, RefreshDatabase;
 
     /**
      * @var array<string, list<string>>
@@ -84,7 +84,6 @@ class DemoAccountsAndWorkflowTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('request.status', 'autorizada_secretaria');
 
-        $this->firmarOrdenMovilizacion($requestId);
 
         $vehicleId = Vehicle::where('plate', 'MBA-2468')->value('id');
         $driverId = Driver::where('user_id', User::where('email', 'conductor1@uleam.edu.ec')->value('id'))->value('id');
@@ -190,7 +189,6 @@ class DemoAccountsAndWorkflowTest extends TestCase
         $this->assertNotNull($blocked);
         $this->assertFalse($blocked['is_selectable']);
 
-        $this->firmarOrdenMovilizacion($requestId);
         $vehicleId = Vehicle::where('plate', 'MBA-2468')->value('id');
         $sheet = $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,

@@ -6,7 +6,6 @@ use Domain\Alerts\Actions\GenerateAlertsAction;
 use Domain\Auth\Models\User;
 use Domain\Compensations\Actions\CalculateDriverCompensationAction;
 use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Documents\Actions\SignInstitutionalDocumentAction;
 use Domain\Compensations\Models\DriverCompensation;
 use Domain\Documents\Models\GeneratedDocument;
 use Domain\Solicitudes\Models\MobilizationRequest;
@@ -34,7 +33,6 @@ class WorkflowCoverageSeeder extends Seeder
         DB::transaction(function (): void {
             $hoy = DatabaseSeeder::ahora();
             $secretaria = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
-            $gerencia = User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail();
             $docente = User::where('email', 'docente@uleam.edu.ec')->firstOrFail();
 
             // 1. Estados que faltaban: rechazada y autorizada por secretaría (espera a la Gerencia Administrativa).
@@ -91,7 +89,6 @@ class WorkflowCoverageSeeder extends Seeder
             // 2. Documentos: una orden sin firmar (interna aprobada) y una firmada por autoridad (externa aprobada).
             $this->documento('orden_movilizacion', $secretaria, requestId: $aprobadaInterna);
             $this->documento('orden_movilizacion', $secretaria, requestId: $aprobadaExterna);
-            $this->firmarSiFalta($this->documentoDe('orden_movilizacion', $aprobadaExterna), $gerencia, 'autoridad');
 
             $this->documento('hoja_ruta', $secretaria, requestId: $aprobadaExterna);
             $this->documento('hoja_ruta', $secretaria, requestId: $enRuta);
@@ -163,19 +160,5 @@ class WorkflowCoverageSeeder extends Seeder
     private function solicitudId(string $motivo): int
     {
         return MobilizationRequest::where('travel_reason', $motivo)->firstOrFail()->id;
-    }
-
-    private function documentoDe(string $tipo, int $requestId): ?GeneratedDocument
-    {
-        return GeneratedDocument::where('document_type', $tipo)->where('request_id', $requestId)->first();
-    }
-
-    private function firmarSiFalta(?GeneratedDocument $documento, User $firmante, string $slot): void
-    {
-        if (! $documento || $documento->signatures()->where('slot', $slot)->exists()) {
-            return;
-        }
-
-        app(SignInstitutionalDocumentAction::class)->execute($documento, $firmante, $slot);
     }
 }

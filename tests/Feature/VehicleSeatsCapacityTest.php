@@ -7,12 +7,12 @@ use Domain\Auth\Models\User;
 use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\FirmaOrdenMovilizacion;
+use Tests\Concerns\AsignaHojaRuta;
 use Tests\TestCase;
 
 class VehicleSeatsCapacityTest extends TestCase
 {
-    use FirmaOrdenMovilizacion, RefreshDatabase;
+    use AsignaHojaRuta, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -65,7 +65,6 @@ class VehicleSeatsCapacityTest extends TestCase
             'projected_cost' => 0,
             'status' => 'autorizada_secretaria',
         ]);
-        $this->firmarOrdenMovilizacion($request->id);
 
         return $this->actingAs($secretariat)->postJson('/api/hojas-ruta', [
             'request_id' => $request->id,

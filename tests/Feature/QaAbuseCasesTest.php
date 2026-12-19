@@ -12,13 +12,13 @@ use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
-use Tests\Concerns\FirmaOrdenMovilizacion;
+use Tests\Concerns\AsignaHojaRuta;
 use Tests\TestCase;
 
 /** Regresiones del QA: entradas raras o fuera de orden que antes se aceptaban. */
 class QaAbuseCasesTest extends TestCase
 {
-    use FirmaOrdenMovilizacion;
+    use AsignaHojaRuta;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -201,7 +201,6 @@ class QaAbuseCasesTest extends TestCase
         $requestId = $this->createRequest('PRUEBA VIAJE');
         $this->as('secretaria@uleam.edu.ec');
         $this->patchJson("/api/solicitudes/{$requestId}/autorizar-secretaria", ['action' => 'approve'])->assertOk();
-        $this->firmarOrdenMovilizacion($requestId);
         $sheetId = $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
             'vehicle_id' => Vehicle::where('plate', 'MBA-2468')->value('id'),
