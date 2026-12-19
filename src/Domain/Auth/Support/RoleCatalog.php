@@ -12,10 +12,6 @@ final class RoleCatalog
 
     public const ELECTRICISTA = 'electricista';
 
-    public const ANALISTA_TRANSPORTE = 'analista_transporte';
-
-    public const SUPERVISOR_TRANSPORTE = 'supervisor_transporte';
-
     public const DOCENTE = 'docente';
 
     public const RESPONSABLE_FACULTAD = 'responsable_facultad';
@@ -33,8 +29,6 @@ final class RoleCatalog
         self::CONDUCTOR => 'Conductor',
         self::MECANICO => 'Mecánico',
         self::ELECTRICISTA => 'Electricista',
-        self::ANALISTA_TRANSPORTE => 'Analista de transporte',
-        self::SUPERVISOR_TRANSPORTE => 'Supervisor de transporte',
         self::DOCENTE => 'Docente',
         self::RESPONSABLE_FACULTAD => 'Responsable de facultad',
         self::GERENCIA_ADMINISTRATIVA => 'Gerencia Administrativa',

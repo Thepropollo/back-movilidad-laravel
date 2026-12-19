@@ -1648,6 +1648,79 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+  /api/compensaciones/liquidadas:
+    get:
+      tags:
+      - Compensaciones y Viáticos
+      summary: Listar liquidaciones verificadas por movilidad
+      description: Listar liquidaciones verificadas por movilidad (búsqueda opcional
+        por q)
+      operationId: get_api_compensaciones_liquidadas
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+  /api/compensaciones/comprobantes:
+    post:
+      tags:
+      - Compensaciones y Viáticos
+      summary: Subir comprobante de compensación
+      description: Sube un comprobante (jpg, png, webp o pdf, máximo 5 MB) y devuelve
+        su URL pública
+      operationId: post_api_compensaciones_comprobantes
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - comprobante
+              properties:
+                comprobante:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Comprobante almacenado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
   /api/compensaciones/{hoja_ruta_id}/calcular:
     get:
       tags:
@@ -2414,130 +2487,6 @@ paths:
                   type: integer
                 issue_log_id:
                   type: integer
-  /api/documentos/adjuntar:
-    post:
-      tags:
-      - Documentos y Firma Digital
-      summary: Adjuntar documento escaneado externo (PDF)
-      description: Adjuntar documento escaneado externo (PDF)
-      operationId: post_api_documentos_adjuntar
-      responses:
-        '200':
-          description: Operación exitosa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseSuccess'
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: Error de validación en los parámetros enviados
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
-      security:
-      - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-              - file
-              - document_type
-              properties:
-                file:
-                  type: string
-                  format: binary
-                document_type:
-                  type: string
-                  example: acta_externa
-                request_id:
-                  type: integer
-                  example: 10
-  /api/documentos/{id}/firmar:
-    post:
-      tags:
-      - Documentos y Firma Digital
-      summary: Estampar firma digital o criptográfica en documento institucional
-      description: Estampar registro de firma de aplicación (Ed25519 con Sodium disponible; fallback HMAC
-        usando APP_KEY) o criptográfica en documento institucional La firma se guarda como metadato separado
-        y no queda embebida ni certificada por una autoridad en el PDF.
-      operationId: post_api_documentos_id_firmar
-      responses:
-        '200':
-          description: Operación exitosa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseSuccess'
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: Error de validación en los parámetros enviados
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
-      security:
-      - bearerAuth: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                signature_image:
-                  type: string
-                  description: Firma manuscrita en formato Base64 PNG
-                use_crypto:
-                  type: boolean
-                  default: true
-                  description: Añadir sello de integridad criptográfica SHA-256
-  /api/documentos/{id}/verificar:
-    get:
-      tags:
-      - Documentos y Firma Digital
-      summary: Verificación pública de autenticidad e integridad del documento
-      description: Permite validar la autenticidad del documento mediante su ID o código QR sin requerir
-        inicio de sesión.
-      operationId: get_api_documentos_id_verificar
-      responses:
-        '200':
-          description: Operación exitosa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseSuccess'
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: Error de validación en los parámetros enviados
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
   /api/documentos/{id}/vista-previa:
     get:
       tags:
@@ -2578,72 +2527,6 @@ paths:
               schema:
                 type: string
                 format: binary
-      security:
-      - bearerAuth: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-  /api/documentos/{id}/constancia-firmas:
-    get:
-      tags:
-      - Documentos y Firma Digital
-      summary: Descargar constancia PDF de firmas del documento
-      description: Descargar constancia PDF de firmas del documento. Requiere que el documento tenga al menos una firma.
-      operationId: get_api_documentos_id_constancia_firmas
-      responses:
-        '200':
-          description: Flujo binario del PDF de constancia de firmas
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: binary
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: El documento aún no tiene firmas
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
-      security:
-      - bearerAuth: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-  /api/documentos/{id}/paquete-firmado:
-    get:
-      tags:
-      - Documentos y Firma Digital
-      summary: Descargar paquete PDF firmado del documento
-      description: Descargar paquete PDF firmado del documento. Requiere que el documento tenga al menos una firma.
-      operationId: get_api_documentos_id_paquete_firmado
-      responses:
-        '200':
-          description: Flujo binario del PDF firmado
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: binary
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: El documento aún no tiene firmas o no se pudo generar el paquete
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
       parameters:

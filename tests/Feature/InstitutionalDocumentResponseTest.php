@@ -17,7 +17,7 @@ class InstitutionalDocumentResponseTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_document_response_omits_storage_path_and_private_signature_data(): void
+    public function test_document_response_omits_storage_path_and_private_data(): void
     {
         $author = new User;
         $author->setAttribute('id', 5);
@@ -33,14 +33,13 @@ class InstitutionalDocumentResponseTest extends TestCase
         $document->setAttribute('original_filename', 'document.pdf');
         $document->setAttribute('file_hash', str_repeat('a', 64));
         $document->setRelation('author', $author);
-        $document->setRelation('signatures', collect());
 
         $controller = app(InstitutionalDocumentController::class);
         $present = new ReflectionMethod($controller, 'present');
         $payload = $present->invoke($controller, $document, new User);
 
         $this->assertArrayNotHasKey('file_path', $payload);
-        $this->assertArrayNotHasKey('signatures', $payload);
+        $this->assertArrayNotHasKey('signature_slots', $payload);
         $this->assertArrayNotHasKey('email', $payload['author']);
         $this->assertArrayNotHasKey('national_id', $payload['author']);
         $this->assertSame(42, $payload['id']);
