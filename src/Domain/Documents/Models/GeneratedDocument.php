@@ -9,7 +9,6 @@ use Domain\Workshop\Models\WorkshopWorkOrder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'document_type',
@@ -48,44 +47,6 @@ class GeneratedDocument extends Model
         'control_aceite' => ['code' => 'CTRL-ACEITE', 'label' => 'Control de cambio de aceite'],
     ];
 
-    /**
-     * @var array<string, array<string, array{label: string, roles: list<string>}>>
-     */
-    public const SIGNATURE_SLOTS = [
-        'orden_movilizacion' => [
-            'autoridad' =>['label' => 'Autoridad', 'roles' => ['gerencia_administrativa', 'rector', 'secretaria', 'jefe_transporte']],
-        ],
-        'hoja_ruta' => [
-            'conductor' => ['label' => 'Chofer', 'roles' => ['conductor', 'chofer']],
-            'solicitante' => ['label' => 'Comisionado/a', 'roles' => ['docente', 'solicitante', 'responsable_facultad']],
-            'secretaria' => ['label' => 'Secretaría de Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
-        ],
-        'acta_entrega' => [
-            'mecanico' => ['label' => 'Entregado por', 'roles' => ['mecanico']],
-            'conductor' => ['label' => 'Recibido por', 'roles' => ['conductor', 'chofer']],
-            'secretaria' => ['label' => 'Secretaría / Transporte', 'roles' => ['secretaria', 'jefe_transporte']],
-        ],
-        'orden_taller' => [
-            'secretaria' => ['label' => 'Supervisor/a sección transporte', 'roles' => ['supervisor_transporte']],
-            'mecanico' => ['label' => 'Mecánico', 'roles' => ['mecanico']],
-            'electricista' => ['label' => 'Electricista', 'roles' => ['electricista']],
-            'analista' => ['label' => 'Analista de transporte', 'roles' => ['analista_transporte']],
-        ],
-        'libro_novedades' => [
-            'mecanico' => ['label' => 'Mecánico responsable', 'roles' => ['mecanico']],
-            'conductor' => ['label' => 'Custodio', 'roles' => ['conductor', 'chofer']],
-            'secretaria' => ['label' => 'Analista de Transporte', 'roles' => ['analista_transporte']],
-        ],
-        'provision_lubricantes' => [
-            'mecanico' => ['label' => 'Mecánico responsable', 'roles' => ['mecanico']],
-            'conductor' => ['label' => 'Conductor o custodio', 'roles' => ['conductor', 'chofer']],
-        ],
-        'informe_mensual' => [
-            'secretaria' => ['label' => 'Elaborado / Revisado', 'roles' => ['secretaria', 'jefe_transporte']],
-            'autoridad' => ['label' => 'Aprobado por', 'roles' => ['gerencia_administrativa', 'rector']],
-        ],
-    ];
-
     public function request(): BelongsTo
     {
         return $this->belongsTo(MobilizationRequest::class, 'request_id');
@@ -104,19 +65,6 @@ class GeneratedDocument extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'generated_by');
-    }
-
-    public function signatures(): HasMany
-    {
-        return $this->hasMany(DocumentSignature::class, 'document_id')->orderBy('id');
-    }
-
-    /**
-     * @return array<string, array{label: string, roles: list<string>}>
-     */
-    public static function signatureSlots(string $type): array
-    {
-        return self::SIGNATURE_SLOTS[$type] ?? [];
     }
 
     public function label(): string

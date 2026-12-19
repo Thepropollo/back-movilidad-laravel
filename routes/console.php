@@ -142,14 +142,13 @@ Artisan::command('solicitudes:asignar-comunicacion', function () {
     return Command::SUCCESS;
 })->purpose('Asignar COM-AAAA-NNNN a las solicitudes sin número de comunicación, en orden de id');
 
-Artisan::command('documentos:regenerar-pdf-sin-firmas {--dry-run : Solo lista los ids}', function (GenerateInstitutionalDocumentAction $generator) {
+Artisan::command('documentos:regenerar-pdf {--dry-run : Solo lista los ids}', function (GenerateInstitutionalDocumentAction $generator) {
     $documents = GeneratedDocument::query()
         ->where('mime_type', 'application/pdf')
-        ->doesntHave('signatures')
         ->orderBy('id')
         ->get();
 
-    $this->info('Documentos PDF sin firmas: '.($documents->pluck('id')->implode(', ') ?: 'ninguno'));
+    $this->info('Documentos PDF a regenerar: '.($documents->pluck('id')->implode(', ') ?: 'ninguno'));
     if ($this->option('dry-run')) {
         return Command::SUCCESS;
     }
@@ -160,4 +159,4 @@ Artisan::command('documentos:regenerar-pdf-sin-firmas {--dry-run : Solo lista lo
     }
 
     return Command::SUCCESS;
-})->purpose('Regenera PDFs antiguos sin firmas con la plantilla actual; los firmados no se tocan');
+})->purpose('Regenera PDFs antiguos con la plantilla actual');

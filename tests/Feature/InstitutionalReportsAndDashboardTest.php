@@ -7,12 +7,12 @@ use Domain\Documents\Models\GeneratedDocument;
 use Domain\Solicitudes\Models\MobilizationRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
-use Tests\Concerns\FirmaOrdenMovilizacion;
+use Tests\Concerns\AsignaHojaRuta;
 use Tests\TestCase;
 
 class InstitutionalReportsAndDashboardTest extends TestCase
 {
-    use FirmaOrdenMovilizacion, RefreshDatabase;
+    use AsignaHojaRuta, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -48,7 +48,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertContains('Salidas del mes', $labels);
     }
 
-    public function test_facultad_y_gerencia_administrativa_tienen_tablero_con_constancia(): void
+    public function test_facultad_y_gerencia_administrativa_tienen_tablero(): void
     {
         $this->actingAsEmail('decano@uleam.edu.ec');
         $facultad = $this->getJson('/api/dashboard/metrics?focus=responsable_facultad')->assertOk();
@@ -218,34 +218,14 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             ->count());
     }
 
-    public function test_nombre_de_autoridad_no_aparece_en_docx_sin_firma(): void
+    public function test_orden_se_regenera_al_descargar_con_datos_actuales(): void
     {
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO AUTORIDAD');
-        $autoridad = User::where('email', 'gerencia@uleam.edu.ec')->firstOrFail();
-        $nombre = trim($autoridad->first_name.' '.$autoridad->last_name);
-
-        $sinFirma = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
-        $this->assertStringNotContainsString($nombre, $sinFirma);
-    }
-
-    public function test_orden_sin_firmas_se_regenera_al_descargar_y_firmada_no_cambia(): void
-    {
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO VIEJO');
+        $documentId = $this->crearOrdenParaDocumento('PORTOVIEJO VIEJO');
         $requestId = GeneratedDocument::findOrFail($documentId)->request_id;
         MobilizationRequest::query()->whereKey($requestId)->update(['destination' => 'PORTOVIEJO NUEVO']);
 
-        $sinFirma = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
-        $this->assertStringContainsString('PORTOVIEJO NUEVO', $sinFirma);
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertOk();
-        $hashFirmado = GeneratedDocument::findOrFail($documentId)->file_hash;
-
-        MobilizationRequest::query()->whereKey($requestId)->update(['destination' => 'PORTOVIEJO OTRO']);
-        $this->get("/api/documentos/{$documentId}/archivo")->assertOk();
-
-        $this->assertSame($hashFirmado, GeneratedDocument::findOrFail($documentId)->file_hash);
-        $this->getJson("/api/documentos/{$documentId}/verificar")->assertOk()->assertJsonPath('valid', true);
+        $docx = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
+        $this->assertStringContainsString('PORTOVIEJO NUEVO', $docx);
     }
 
     private function docxText(string $binary): string
@@ -259,130 +239,6 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         @unlink($path);
 
         return html_entity_decode(strip_tags($xml));
-    }
-
-    public function test_solo_autoridad_firma_la_orden_y_queda_registrada(): void
-    {
-        $this->actingAsEmail('docente@uleam.edu.ec');
-        $requestId = $this->postJson('/api/solicitudes', [
-            'mobilization_type' => 'interna',
-            'origin' => 'MANTA',
-            'destination' => 'PORTOVIEJO FIRMA',
-            'travel_reason' => 'Prueba de firma electrónica',
-            'departure_date' => now()->addDays(3)->toDateString(),
-            'departure_time' => '08:00',
-            'return_date' => now()->addDays(4)->toDateString(),
-            'return_time' => '18:00',
-            'declaracion_fondos_aceptada' => true,
-        ])->assertCreated()->json('request.id');
-
-        $this->actingAsEmail('secretaria@uleam.edu.ec');
-        \Domain\Solicitudes\Models\MobilizationRequest::whereKey($requestId)->update(['status' => 'autorizada_secretaria']);
-        $this->postJson('/api/hojas-ruta', [
-            'request_id' => $requestId,
-            'vehicle_id' => \Domain\Vehicles\Models\Vehicle::query()->where('operational_status', 'disponible')->value('id'),
-            'driver_id' => \Domain\Auth\Models\Driver::query()->value('id'),
-        ])->assertSuccessful();
-        $documentId = $this->postJson('/api/documentos/generar', [
-            'type' => 'orden_movilizacion',
-            'request_id' => $requestId,
-        ])->assertCreated()->json('document.id');
-
-        // La orden solo tiene el espacio de autoridad: solicitante y secretaría ya no son espacios.
-        $this->postJson("/api/documentos/{$documentId}/firmar", [
-            'slot' => 'solicitante',
-            'declaration' => true,
-        ])->assertStatus(422);
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", [
-            'slot' => 'autoridad',
-            'declaration' => true,
-        ])->assertOk()->assertJsonPath('signature.slot', 'autoridad');
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", [
-            'slot' => 'autoridad',
-            'declaration' => true,
-        ])->assertStatus(422);
-
-        $this->actingAsEmail('docente@uleam.edu.ec');
-        $this->postJson("/api/documentos/{$documentId}/firmar", [
-            'slot' => 'autoridad',
-            'declaration' => true,
-        ])->assertStatus(422);
-
-        $this->getJson("/api/documentos/{$documentId}/verificar")
-            ->assertOk()
-            ->assertJsonPath('valid', true);
-
-        $flujo = $this->getJson("/api/solicitudes/{$requestId}/flujo")->assertOk();
-        $this->assertContains('DOCUMENTO_FIRMADO', collect($flujo->json('timeline'))->pluck('action')->all());
-    }
-
-    public function test_firma_de_slot_ya_firmado_devuelve_422_y_no_duplica(): void
-    {
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO DUP');
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertOk();
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertStatus(422);
-
-        $this->assertSame(1, \Domain\Documents\Models\DocumentSignature::where('document_id', $documentId)->where('slot', 'autoridad')->count());
-    }
-
-    public function test_misma_persona_no_puede_firmar_dos_espacios_del_mismo_documento(): void
-    {
-        $user = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
-        $user->roles()->syncWithoutDetaching([\Domain\Auth\Models\Role::where('name', 'docente')->value('id')]);
-        $document = \Domain\Documents\Models\GeneratedDocument::create([
-            'document_type' => 'hoja_ruta',
-            'source' => 'uploaded',
-            'file_path' => 'documentos/hoja.docx',
-            'original_filename' => 'hoja.docx',
-            'mime_type' => 'application/pdf',
-            'file_hash' => str_repeat('c', 64),
-            'generated_by' => $user->id,
-        ]);
-        $service = app(\Domain\Documents\Actions\SignInstitutionalDocumentAction::class);
-        $service->execute($document, $user, 'secretaria');
-
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
-        $this->expectExceptionMessage('Ya firmó este documento con otro espacio');
-        $service->execute($document, $user->refresh(), 'solicitante');
-    }
-
-    public function test_verificar_detecta_archivo_alterado(): void
-    {
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO ALTER');
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertOk();
-
-        $path = \Domain\Documents\Models\GeneratedDocument::findOrFail($documentId)->file_path;
-        \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'contenido alterado');
-
-        $this->getJson("/api/documentos/{$documentId}/verificar")
-            ->assertOk()
-            ->assertJsonPath('file_integrity_valid', false)
-            ->assertJsonPath('valid', false);
-    }
-
-    public function test_documento_sin_hash_ni_archivo_no_se_firma(): void
-    {
-        $actor = $this->actingAsEmail('secretaria@uleam.edu.ec');
-        $document = \Domain\Documents\Models\GeneratedDocument::create([
-            'document_type' => 'orden_movilizacion',
-            'source' => 'uploaded',
-            'file_path' => 'documentos/inexistente.docx',
-            'original_filename' => 'inexistente.docx',
-            'mime_type' => 'application/pdf',
-            'file_hash' => null,
-            'generated_by' => $actor->id,
-        ]);
-
-        $this->postJson("/api/documentos/{$document->id}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertStatus(422);
-
-        $this->assertSame(0, \Domain\Documents\Models\DocumentSignature::where('document_id', $document->id)->count());
     }
 
     public function test_listado_marca_can_download_segun_permiso_real(): void
@@ -420,55 +276,14 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         $this->assertTrue($secretaria['can_download']);
     }
 
-    public function test_constancia_de_firmas_devuelve_pdf_y_422_sin_firmas(): void
-    {
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO CONSTANCIA');
-
-        $this->get("/api/documentos/{$documentId}/constancia-firmas")
-            ->assertStatus(422)
-            ->assertJsonPath('message', 'El documento aún no tiene firmas. No hay constancia que emitir.');
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertOk();
-
-        $response = $this->get("/api/documentos/{$documentId}/constancia-firmas");
-        $response->assertOk();
-        $response->assertHeader('Content-Type', 'application/pdf');
-        $response->assertHeader('Content-Disposition', 'inline; filename="constancia-firmas-'.$documentId.'.pdf"');
-        $this->assertStringStartsWith('%PDF', (string) $response->getContent());
-    }
-
-    public function test_paquete_firmado_une_documento_y_constancia_en_pdf(): void
-    {
-        $soffice = (string) config('services.libreoffice.binary');
-        if (trim((string) shell_exec('command -v '.escapeshellarg($soffice).' 2>/dev/null')) === '') {
-            $this->markTestSkipped('LibreOffice (LIBREOFFICE_BIN) no está disponible en este entorno de pruebas.');
-        }
-
-        $documentId = $this->crearOrdenParaFirma('PORTOVIEJO PAQUETE');
-
-        $this->get("/api/documentos/{$documentId}/paquete-firmado")
-            ->assertStatus(422)
-            ->assertJsonPath('message', 'El documento aún no tiene firmas. No hay constancia que emitir.');
-
-        $this->postJson("/api/documentos/{$documentId}/firmar", ['slot' => 'autoridad', 'declaration' => true])
-            ->assertOk();
-
-        $response = $this->get("/api/documentos/{$documentId}/paquete-firmado");
-        $response->assertOk();
-        $response->assertHeader('Content-Type', 'application/pdf');
-        $response->assertHeader('Content-Disposition', 'inline; filename="PST-01-F-003-firmado-'.$documentId.'.pdf"');
-        $this->assertStringStartsWith('%PDF', (string) $response->getContent());
-    }
-
-    private function crearOrdenParaFirma(string $destino): int
+    private function crearOrdenParaDocumento(string $destino): int
     {
         $this->actingAsEmail('docente@uleam.edu.ec');
         $requestId = $this->postJson('/api/solicitudes', [
             'mobilization_type' => 'interna',
             'origin' => 'MANTA',
             'destination' => $destino,
-            'travel_reason' => 'Prueba de firma electrónica',
+            'travel_reason' => 'Prueba de orden de movilización',
             'departure_date' => now()->addDays(3)->toDateString(),
             'departure_time' => '08:00',
             'return_date' => now()->addDays(4)->toDateString(),
@@ -477,7 +292,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
         ])->assertCreated()->json('request.id');
 
         $this->actingAsEmail('secretaria@uleam.edu.ec');
-        // La orden se firma después de asignar chofer y vehículo.
+        // La orden se genera después de asignar chofer y vehículo.
         $this->asignarHojaRutaDisponible($requestId);
 
         return $this->postJson('/api/documentos/generar', [

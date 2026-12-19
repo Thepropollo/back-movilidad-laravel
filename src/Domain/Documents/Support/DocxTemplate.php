@@ -153,31 +153,6 @@ final class DocxTemplate
     }
 
     /**
-     * Añade párrafos de texto al final de una celda identificada por su etiqueta.
-     * Útil para bloques de firma con varias personas.
-     *
-     * @param  list<string>  $lines
-     */
-    public function appendBelowLabel(string $label, array $lines, int $occurrence = 0, bool $contains = false): bool
-    {
-        $cell = $this->findCell($label, $occurrence, $contains);
-        if (! $cell) {
-            return false;
-        }
-        $below = $this->cellBelow($cell);
-        if (! $below) {
-            return false;
-        }
-        foreach ($lines as $line) {
-            $p = $this->dom->createElementNS(self::W, 'w:p');
-            $this->appendRun($p, $this->plain($line), null);
-            $below->appendChild($p);
-        }
-
-        return true;
-    }
-
-    /**
      * Escribe en la celda que está $offset columnas a la derecha de la etiqueta
      * (p. ej. la columna "SI" o "BUENO" de una fila de checklist).
      */
