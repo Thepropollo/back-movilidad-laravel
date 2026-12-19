@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use Domain\Auth\Models\User;
 use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Documents\Actions\SignInstitutionalDocumentAction;
 use Domain\Documents\Models\GeneratedDocument;
 use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Solicitudes\Support\CommunicationNumber;
@@ -12,7 +11,6 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Deja cada campo lleno y cada tipo/categoría con al menos un registro, y emite todos los documentos.
@@ -340,33 +338,8 @@ class CatalogCoverageSeeder extends Seeder
         $emitir('informe_mensual');
         $emitir('control_aceite');
 
-        $this->firmar($secretaria);
-
         foreach ($omitidos as $linea) {
             $this->command?->warn('Documento omitido — '.$linea);
-        }
-    }
-
-    /** Firma por completo los documentos de viajes finalizados; el resto queda pendiente para mostrar el flujo. */
-    private function firmar(User $secretaria): void
-    {
-        $firmar = app(SignInstitutionalDocumentAction::class);
-        $hojas = DB::table('route_sheets')->where('trip_status', 'finalizado')->pluck('request_id');
-
-        foreach (GeneratedDocument::whereIn('request_id', $hojas)->get() as $doc) {
-            foreach (GeneratedDocument::signatureSlots($doc->document_type) as $slot => $config) {
-                if ($doc->signatures()->where('slot', $slot)->exists()) {
-                    continue;
-                }
-                foreach (User::whereHas('role', fn ($q) => $q->whereIn('name', $config['roles']))->orderBy('id')->get() as $firmante) {
-                    try {
-                        $firmar->execute($doc, $firmante, $slot);
-                        break;
-                    } catch (ValidationException|HttpException) {
-                        // no es el firmante de este documento; probar el siguiente
-                    }
-                }
-            }
         }
     }
 
