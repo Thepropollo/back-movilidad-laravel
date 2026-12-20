@@ -1,0 +1,3 @@
+cedula,nombres,apellidos,correo,cargo,unidad,roles
+0912100005,María Fernanda,Castro Loor,maria.castro@example.invalid,Docente,Facultad de Ingeniería,docente|responsable_facultad
+0912100013,Juan Carlos,Pérez Vera,juan.perez@example.invalid,Conductor,Movilidad,conductor

@@ -12,8 +12,10 @@ class MechanicListController extends Controller
     {
         $mechanics = User::query()
             ->where(function ($query) {
-                $query->whereHas('roles', fn ($q) => $q->where('name', RoleCatalog::MECANICO))
-                    ->orWhereHas('role', fn ($q) => $q->where('name', RoleCatalog::MECANICO));
+                // Electricistas también reciben órdenes de taller.
+                $roles = [RoleCatalog::MECANICO, RoleCatalog::ELECTRICISTA];
+                $query->whereHas('roles', fn ($q) => $q->whereIn('name', $roles))
+                    ->orWhereHas('role', fn ($q) => $q->whereIn('name', $roles));
             })
             ->with(['role', 'roles'])
             ->get();

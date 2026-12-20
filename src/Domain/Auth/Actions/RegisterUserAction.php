@@ -7,16 +7,21 @@ use Domain\Auth\Models\Role;
 use Domain\Auth\Models\User;
 use Domain\Auth\Support\RoleCatalog;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class RegisterUserAction
 {
     public function execute(UserData $data): User
     {
-        $roleName = RoleCatalog::publicRegistrationRole();
+        // El rol sale del dominio del correo, nunca del cliente (evita escalada de privilegios).
+        $roleName = RoleCatalog::publicRegistrationRole($data->email);
+        if (! $roleName) {
+            throw ValidationException::withMessages([
+                'email' => ['Use su correo institucional (@uleam.edu.ec o @live.uleam.edu.ec).'],
+            ]);
+        }
 
-        // Ignorar role_id del cliente para evitar escalada de privilegios.
-        $role = Role::query()->where('name', $roleName)->first()
-            ?? Role::query()->where('name', RoleCatalog::DOCENTE)->first();
+        $role = Role::query()->where('name', $roleName)->first();
 
         if (! $role) {
             throw ValidationException::withMessages([

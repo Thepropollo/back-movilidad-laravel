@@ -179,6 +179,10 @@ final class PermissionCatalog
         'mecanico' => [
             'talleres.gestionar',
         ],
+        // El electricista trabaja en el taller igual que el mecánico.
+        'electricista' => [
+            'talleres.gestionar',
+        ],
         'docente' => [
             'solicitudes.crear',
             'informes.ver',

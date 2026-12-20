@@ -44,8 +44,12 @@ class UserRoleResolutionTest extends TestCase
         $this->assertSame(['responsable_facultad', 'gerencia_administrativa'], $next);
     }
 
-    public function test_public_registration_has_only_the_least_privileged_role(): void
+    public function test_public_registration_role_comes_from_the_email_domain(): void
     {
-        $this->assertSame('estudiante', RoleCatalog::publicRegistrationRole());
+        $this->assertSame('docente', RoleCatalog::publicRegistrationRole('profe@uleam.edu.ec'));
+        $this->assertSame('estudiante', RoleCatalog::publicRegistrationRole('E0962735635@LIVE.uleam.edu.ec'));
+        $this->assertNull(RoleCatalog::publicRegistrationRole('alguien@gmail.com'));
+        $this->assertNull(RoleCatalog::publicRegistrationRole('falso@uleam.edu.ec.evil.com'));
+        $this->assertNull(RoleCatalog::publicRegistrationRole('falso@notuleam.edu.ec'));
     }
 }

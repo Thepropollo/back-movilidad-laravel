@@ -100,7 +100,7 @@ class AlertsController extends Controller
             $audiences[] = 'secretaria';
             $audiences[] = 'operacion';
         }
-        if (in_array('mecanico', $canonical, true)) {
+        if (in_array('mecanico', $canonical, true) || in_array('electricista', $canonical, true)) {
             $audiences[] = 'mecanico';
             $audiences[] = 'operacion';
         }
