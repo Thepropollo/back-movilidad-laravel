@@ -42,9 +42,19 @@ final class RoleCatalog
         return self::LABELS[$canonical] ?? $canonical;
     }
 
-    public static function publicRegistrationRole(): string
+    /**
+     * Docentes y trabajadores usan @uleam.edu.ec; estudiantes, @live.uleam.edu.ec.
+     * Otro dominio no puede registrarse (null). El administrador ajusta el rol después.
+     */
+    public static function publicRegistrationRole(string $email): ?string
     {
-        return self::ESTUDIANTE;
+        $email = mb_strtolower(trim($email));
+
+        return match (true) {
+            str_ends_with($email, '@live.uleam.edu.ec') => self::ESTUDIANTE,
+            str_ends_with($email, '@uleam.edu.ec') => self::DOCENTE,
+            default => null,
+        };
     }
 
     /** @var array<string, string> */

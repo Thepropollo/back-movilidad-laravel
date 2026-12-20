@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Rules\EcuadorianNationalId;
 use Domain\Auth\Actions\RegisterUserAction;
 use Domain\Auth\DataTransferObjects\UserData;
-use Domain\Auth\Support\RoleCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -33,7 +32,7 @@ class RegisterController extends Controller
             'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'required|string|email|max:100|unique:users,email',
+            'email' => 'required|string|email|max:100|ends_with:@uleam.edu.ec,@live.uleam.edu.ec|unique:users,email',
             'password' => ['required', 'string', Password::min(12)->letters()->numbers()],
             'faculty_institution' => 'required|string|max:150',
             'id' => 'prohibited',
@@ -41,6 +40,8 @@ class RegisterController extends Controller
             'role_name' => 'prohibited',
             'roles' => 'prohibited',
             'is_active' => 'prohibited',
+        ], [
+            'email.ends_with' => 'Use su correo institucional (@uleam.edu.ec o @live.uleam.edu.ec).',
         ]);
 
         if ($validator->fails()) {
@@ -51,10 +52,8 @@ class RegisterController extends Controller
             ], 422);
         }
 
-        $payload = $request->all();
-        $payload['role_name'] = RoleCatalog::publicRegistrationRole();
-
-        $dto = UserData::fromRequest(new Request($payload));
+        // RegisterUserAction elige el rol según el dominio del correo.
+        $dto = UserData::fromRequest($request);
         $user = $action->execute($dto);
 
         $token = $user->createToken('auth_token')->plainTextToken;
