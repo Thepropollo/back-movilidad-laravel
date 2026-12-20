@@ -3296,6 +3296,64 @@ paths:
                 faculty_institution:
                   type: string
                   example: FACULTAD DE INGENIERIA
+  /api/cambiar-contrasena:
+    post:
+      tags:
+      - Autenticación
+      summary: Cambiar contraseña propia
+      description: Valida la contraseña actual, guarda la nueva, quita el indicador de cambio obligatorio y revoca las demás sesiones.
+      operationId: post_api_cambiar_contrasena
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+  /api/admin/usuarios/{id}/restablecer-contrasena:
+    post:
+      tags:
+      - Administración Maestra
+      summary: Restablecer contraseña a la cédula del usuario
+      description: Asigna la cédula como contraseña, obliga al cambio al ingresar y revoca sus sesiones.
+      operationId: post_api_admin_usuarios_id_restablecer_contrasena
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '404':
+          description: Usuario no encontrado
+        '422':
+          description: El usuario no tiene cédula registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
   /api/admin/usuarios/{usuario}:
     get:
       tags:

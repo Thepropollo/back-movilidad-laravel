@@ -77,6 +77,33 @@ class WorkshopMechanicFlowTest extends TestCase
         $this->assertStringContainsString('pastillas delanteras', $ready['message']);
     }
 
+    public function test_electrician_works_like_a_mechanic(): void
+    {
+        $electrician = User::where('email', 'electricista@uleam.edu.ec')->firstOrFail();
+        $mechanic = User::where('email', 'mecanico@uleam.edu.ec')->firstOrFail();
+        $secretary = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+
+        $this->assertTrue($electrician->hasPermission('talleres.gestionar'));
+
+        // Secretaría puede asignarle órdenes.
+        Sanctum::actingAs($secretary);
+        $this->assertTrue(collect($this->getJson('/api/mecanicos')->assertOk()->json())->pluck('id')->contains($electrician->id));
+
+        $free = Vehicle::query()
+            ->whereNotIn('id', WorkshopWorkOrder::whereNull('exit_date')->pluck('vehicle_id'))
+            ->take(2)
+            ->get();
+        $mine = $this->openOrder($free[0], $electrician, $secretary, 'Revisar alternador.');
+        $theirs = $this->openOrder($free[1], $mechanic, $secretary, 'Cambiar aceite.');
+
+        // Ve solo sus órdenes y el panel de taller.
+        Sanctum::actingAs($electrician);
+        $ids = collect($this->getJson('/api/novedades')->assertOk()->json('work_orders'))->pluck('id');
+        $this->assertTrue($ids->contains($mine->id));
+        $this->assertFalse($ids->contains($theirs->id));
+        $this->assertSame('Taller y patio', $this->getJson('/api/dashboard/metrics')->assertOk()->json('title'));
+    }
+
     private function openOrder(Vehicle $vehicle, User $mechanic, User $supervisor, string $details): WorkshopWorkOrder
     {
         $vehicle->update(['operational_status' => 'en_taller']);

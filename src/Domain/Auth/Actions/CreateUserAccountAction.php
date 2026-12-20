@@ -13,12 +13,13 @@ class CreateUserAccountAction
     /**
      * Crea una cuenta administrada (alta por administrador).
      *
-     * - `name` se parte en first_name (primera palabra) y last_name (resto).
+     * - Si llegan `first_name` y `last_name` (no vacíos) se usan tal cual.
+     * - Si no, `name` se parte en first_name (primera palabra) y last_name (resto).
      * - Si no llega `national_id` se genera una cédula provisional única.
      * - `faculty_institution` es NOT NULL en BD y se guarda vacío si no llega.
      * - El primer rol de la lista es el primario.
      *
-     * @param  array{name: string, email: string, password: string, national_id?: ?string, faculty_institution?: ?string, job_title?: ?string}  $data
+     * @param  array{name?: string, first_name?: string, last_name?: string, email: string, password: string, national_id?: ?string, faculty_institution?: ?string, job_title?: ?string}  $data
      * @param  list<string>  $roleNames  nombres canónicos, mínimo uno
      */
     public function execute(array $data, array $roleNames): User
@@ -26,7 +27,12 @@ class CreateUserAccountAction
         $roleNames = RoleCatalog::canonicalizeMany($roleNames);
         $primaryName = $roleNames[0];
 
-        [$firstName, $lastName] = $this->splitName($data['name']);
+        if (filled($data['first_name'] ?? null) && filled($data['last_name'] ?? null)) {
+            $firstName = trim($data['first_name']);
+            $lastName = trim($data['last_name']);
+        } else {
+            [$firstName, $lastName] = $this->splitName($data['name'] ?? '');
+        }
 
         return DB::transaction(function () use ($data, $roleNames, $primaryName, $firstName, $lastName) {
             $primaryRole = Role::query()->where('name', $primaryName)->firstOrFail();

@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use InvalidArgumentException;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['national_id', 'first_name', 'last_name', 'email', 'password', 'faculty_institution', 'job_title', 'role_id', 'is_active'])]
+#[Fillable(['national_id', 'first_name', 'last_name', 'email', 'password', 'faculty_institution', 'job_title', 'role_id', 'is_active', 'must_change_password'])]
 #[Hidden(['password'])]
 class User extends Authenticatable
 {
@@ -27,6 +27,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 
@@ -86,6 +87,10 @@ class User extends Authenticatable
     {
         $wanted = RoleCatalog::canonicalizeMany((array) $roles);
         $owned = $this->roleNames();
+        // El electricista trabaja como mecánico en el taller.
+        if (in_array(RoleCatalog::ELECTRICISTA, $owned, true)) {
+            $owned[] = RoleCatalog::MECANICO;
+        }
 
         foreach ($wanted as $role) {
             if (in_array($role, $owned, true)) {
@@ -156,6 +161,7 @@ class User extends Authenticatable
             ] : null,
             'roles' => $rolesPayload,
             'permissions' => $this->permissionKeys(),
+            'must_change_password' => (bool) $this->must_change_password,
         ];
     }
 }
