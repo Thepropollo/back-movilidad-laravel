@@ -27,7 +27,7 @@ class FleetManageController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|max:100|unique:users,email',
-            'password' => ['required', 'string', Password::min(12)->letters()->numbers()],
+            'password' => ['required', 'string', Password::defaults()],
             'contract_type' => 'required|in:nombramiento,contrato',
             'license_type' => 'required|string|max:10',
             'current_points' => 'required|integer|min:0',

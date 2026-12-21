@@ -17,7 +17,7 @@ class ChangePasswordController extends Controller
 
         $validated = $request->validate([
             'current_password' => ['required', 'string', 'current_password:sanctum'],
-            'password' => ['required', 'string', 'confirmed', Password::min(12)->letters()->numbers()],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ], [
             'current_password.required' => 'Ingrese su contraseña actual.',
             'current_password.current_password' => 'La contraseña actual es incorrecta.',

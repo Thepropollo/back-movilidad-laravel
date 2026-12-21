@@ -91,7 +91,7 @@ class AdminUserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:200',
             'email' => 'required|email|max:100|unique:users,email',
-            'password' => ['required', 'string', Password::min(12)->letters()->numbers()],
+            'password' => ['required', 'string', Password::defaults()],
             'roles' => 'required|array|min:1',
             'roles.*' => ['required', 'string', Rule::in(RoleCatalog::knownNames())],
             'national_id' => ['sometimes', 'nullable', 'string', 'size:10', 'unique:users,national_id', new EcuadorianNationalId],
@@ -146,7 +146,7 @@ class AdminUserController extends Controller
             'first_name' => 'sometimes|required|string|max:100',
             'last_name' => 'sometimes|required|string|max:100',
             'email' => ['sometimes', 'required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
-            'password' => ['sometimes', 'nullable', 'string', Password::min(12)->letters()->numbers()],
+            'password' => ['sometimes', 'nullable', 'string', Password::defaults()],
             'faculty_institution' => 'sometimes|required|string|max:150',
             'job_title' => 'sometimes|required|string|max:150',
             'role_id' => 'sometimes|required|exists:roles,id',

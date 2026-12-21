@@ -34,14 +34,32 @@ class RegisterEmailDomainRoleTest extends TestCase
         $this->assertNull(User::where('email', 'alguien@gmail.com')->first());
     }
 
-    private function register(string $nationalId, string $email)
+    public function test_taken_email_or_id_get_the_same_generic_answer(): void
+    {
+        $this->register('1710034065', 'profe.nuevo@uleam.edu.ec')->assertCreated();
+
+        $byEmail = $this->register('0926687856', 'profe.nuevo@uleam.edu.ec')->assertUnprocessable();
+        $byId = $this->register('1710034065', 'otro@uleam.edu.ec')->assertUnprocessable();
+
+        $this->assertSame($byEmail->json(), $byId->json());
+        $this->assertArrayNotHasKey('errors', $byEmail->json());
+    }
+
+    public function test_password_longer_than_bcrypt_reads_is_rejected(): void
+    {
+        $this->register('1710034065', 'largo@uleam.edu.ec', str_repeat('a1', 37))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+    }
+
+    private function register(string $nationalId, string $email, string $password = 'ClaveSegura2026')
     {
         return $this->postJson('/api/register', [
             'national_id' => $nationalId,
             'first_name' => 'Nombre',
             'last_name' => 'Apellido',
             'email' => $email,
-            'password' => 'ClaveSegura2026',
+            'password' => $password,
             'faculty_institution' => 'FACULTAD DE CIENCIAS INFORMATICAS',
         ]);
     }
