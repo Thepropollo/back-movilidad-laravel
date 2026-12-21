@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Rules\EcuadorianNationalId;
 use Domain\Auth\Actions\RegisterUserAction;
 use Domain\Auth\DataTransferObjects\UserData;
+use Domain\Auth\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -29,11 +30,11 @@ class RegisterController extends Controller
 
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $validator = Validator::make($request->all(), [
-            'national_id' => ['required', 'string', 'unique:users,national_id', new EcuadorianNationalId],
+            'national_id' => ['required', 'string', 'max:10', new EcuadorianNationalId],
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'required|string|email|max:100|ends_with:@uleam.edu.ec,@live.uleam.edu.ec|unique:users,email',
-            'password' => ['required', 'string', Password::min(12)->letters()->numbers()],
+            'email' => 'required|string|email|max:100|ends_with:@uleam.edu.ec,@live.uleam.edu.ec',
+            'password' => ['required', 'string', Password::defaults()],
             'faculty_institution' => 'required|string|max:150',
             'id' => 'prohibited',
             'role_id' => 'prohibited',
@@ -49,6 +50,15 @@ class RegisterController extends Controller
                 'status' => 'error',
                 'message' => 'Error de validación',
                 'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        // Un solo mensaje para correo o cédula ya usados: no dice cuál existe.
+        if (User::query()->where('email', $request->input('email'))
+            ->orWhere('national_id', $request->input('national_id'))->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No se pudo crear la cuenta con estos datos. Si ya tiene una cuenta, inicie sesión o contacte a Secretaría.',
             ], 422);
         }
 

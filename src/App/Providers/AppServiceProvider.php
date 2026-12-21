@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
         // IDs no numéricos en la URL dan 404 en vez de un TypeError (500) en los controladores tipados.
         Route::pattern('id', '[0-9]+');
         Route::pattern('hoja_ruta_id', '[0-9]+');
+        // bcrypt ignores everything after 72 bytes, so a longer password would not mean what it says.
+        Password::defaults(fn () => Password::min(12)->max(72)->letters()->numbers());
+
         // Resource routes: a non-numeric id must 404, not reach Postgres as a bigint.
         Route::pattern('usuario', '[0-9]+');
         Route::pattern('vehiculo', '[0-9]+');

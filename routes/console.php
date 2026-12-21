@@ -78,7 +78,7 @@ Artisan::command('app:bootstrap-secretaria', function (CreateInitialSecretariatU
         'last_name' => ['required', 'string', 'max:100'],
         'email' => ['required', 'email', 'max:100', 'unique:users,email'],
         'faculty_institution' => ['required', 'string', 'max:150'],
-        'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'same:password_confirmation'],
+        'password' => ['required', 'string', Password::defaults(), 'same:password_confirmation'],
     ]);
 
     if ($validator->fails()) {
@@ -112,7 +112,7 @@ Artisan::command('app:reset-password', function () {
     $password = (string) $this->secret('Nueva contraseña (no se mostrará)');
     $validator = Validator::make(
         ['password' => $password, 'password_confirmation' => (string) $this->secret('Repita la contraseña')],
-        ['password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'same:password_confirmation']],
+        ['password' => ['required', 'string', Password::defaults(), 'same:password_confirmation']],
     );
     if ($validator->fails()) {
         $this->error($validator->errors()->first());
@@ -142,7 +142,7 @@ Artisan::command('app:create-user', function (CreateUserAccountAction $action) u
 
     $validator = Validator::make(
         $data + ['password_confirmation' => (string) $this->secret('Repita la contraseña'), 'roles' => $roles],
-        $usuariosReglasAlta() + ['password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'same:password_confirmation']],
+        $usuariosReglasAlta() + ['password' => ['required', 'string', Password::defaults(), 'same:password_confirmation']],
     );
     if ($validator->fails()) {
         $this->error($validator->errors()->first());
@@ -327,7 +327,7 @@ Artisan::command('app:create-superuser', function () {
         'first_name' => ['required', 'string', 'max:100'],
         'last_name' => ['required', 'string', 'max:100'],
         'email' => ['required', 'email', 'max:100', 'unique:users,email'],
-        'password' => ['required', 'string', Password::min(12)->letters()->numbers(), 'same:password_confirmation'],
+        'password' => ['required', 'string', Password::defaults(), 'same:password_confirmation'],
     ]);
     if ($validator->fails()) {
         $this->error($validator->errors()->first());
