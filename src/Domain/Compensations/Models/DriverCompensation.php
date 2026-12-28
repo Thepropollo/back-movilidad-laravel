@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'total_payout',
     'payment_receipt_url',
     'payment_status',
+    'dispute_observation',
 ])]
 class DriverCompensation extends Model
 {

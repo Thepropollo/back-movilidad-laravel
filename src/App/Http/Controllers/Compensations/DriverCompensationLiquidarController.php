@@ -50,6 +50,7 @@ class DriverCompensationLiquidarController extends Controller
                 'total_payout' => $calc['total_payout'],
                 'payment_receipt_url' => $receiptUrl,
                 'payment_status' => 'pendiente_comprobante',
+                'dispute_observation' => null,
             ]
         );
 

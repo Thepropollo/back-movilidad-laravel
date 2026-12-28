@@ -4,11 +4,10 @@ namespace App\Http\Controllers\Documents;
 
 use App\Http\Controllers\Controller;
 use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Workshop\Models\DeliveryReceptionAct;
 use Domain\Documents\Models\GeneratedDocument;
-use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Documents\Support\OfficeConverter;
-use Domain\Solicitudes\Support\RequestWorkflow;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Workshop\Models\DeliveryReceptionAct;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
 use Illuminate\Http\Request;
@@ -47,7 +46,7 @@ class InstitutionalDocumentController extends Controller
                 if ($user->hasRole(['docente', 'solicitante'])) {
                     $q->orWhereHas('request', fn ($r) => $r->where('requester_id', $user->id));
                 }
-                if ($user->hasRole(['responsable_facultad'])) {
+                if ($user->hasRole(['responsable_facultad']) && trim((string) $user->faculty_institution) !== '') {
                     $q->orWhereHas('request.requester', fn ($r) => $r->where('faculty_institution', $user->faculty_institution));
                 }
                 if ($user->hasRole(['gerencia_administrativa', 'rector'])) {
@@ -202,7 +201,7 @@ class InstitutionalDocumentController extends Controller
                     ->whereHas('routeSheet', fn ($q) => $q->where('request_id', $requestId))
                     ->exists();
             $owns = $requestModel->requester_id === $user->id
-                || ($user->hasPermission('solicitudes.ver_facultad') && optional($requestModel->requester)->faculty_institution === $user->faculty_institution)
+                || ($user->hasPermission('solicitudes.ver_facultad') && trim((string) $user->faculty_institution) !== '' && optional($requestModel->requester)->faculty_institution === $user->faculty_institution)
                 || ($user->hasPermission('viajes.aprobar') && $requestModel->mobilization_type === 'externa')
                 || optional($requestModel->routeSheet?->driver)->user_id === $user->id
                 || $requestModel->passengers->contains('user_id', $user->id)
@@ -266,6 +265,7 @@ class InstitutionalDocumentController extends Controller
         } catch (HttpException) {
             $canDownload = false;
         }
+
         return [
             'id' => $document->id,
             'document_type' => $document->document_type,

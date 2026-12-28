@@ -2,9 +2,8 @@
 
 namespace Domain\Solicitudes\Models;
 
-use Domain\Documents\Models\GeneratedDocument;
-use Domain\Trips\Models\RouteSheet;
 use Domain\Auth\Models\User;
+use Domain\Trips\Models\RouteSheet;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -83,6 +82,12 @@ class MobilizationRequest extends Model
     public function routeSheet(): HasOne
     {
         return $this->hasOne(RouteSheet::class, 'request_id');
+    }
+
+    public function latestAssignment(): HasOne
+    {
+        return $this->hasOne(RequestStatusHistory::class, 'request_id')
+            ->ofMany(['id' => 'max'], fn ($query) => $query->whereIn('action', ['ASIGNACION_RECURSOS', 'REASIGNACION']));
     }
 
     public function statusHistories(): HasMany

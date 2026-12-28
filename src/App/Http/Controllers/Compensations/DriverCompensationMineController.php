@@ -48,7 +48,7 @@ class DriverCompensationMineController extends Controller
             $request->validate(['observation' => 'required|string|max:500']);
             $comp->update([
                 'payment_status' => 'en_disputa',
-                'payment_receipt_url' => 'DISPUTA: '.$request->input('observation'),
+                'dispute_observation' => $request->input('observation'),
             ]);
         } else {
             $comp->update([

@@ -18,7 +18,7 @@ class TeacherRouteSheetsController extends Controller
         // Obtener hojas de ruta en estado 'pendiente_feedback'
         // donde el docente solicitante es el usuario autenticado
         // y el estado del pago no está aún verificado
-        $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request', 'compensation'])
+        $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request.requester:id,first_name,last_name', 'compensation'])
             ->where('trip_status', 'pendiente_feedback')
             ->when(! $user->hasRole('secretaria'), fn ($q) => $q->whereHas('request', function ($query) use ($user) {
                 $query->where('requester_id', $user->id);
@@ -26,7 +26,7 @@ class TeacherRouteSheetsController extends Controller
             ->where(function ($query) {
                 $query->whereDoesntHave('compensation')
                     ->orWhereHas('compensation', function ($q) {
-                        $q->where('payment_status', 'pendiente_comprobante');
+                        $q->whereIn('payment_status', ['pendiente_comprobante', 'en_disputa', 'confirmado_conductor']);
                     });
             })
             ->get();

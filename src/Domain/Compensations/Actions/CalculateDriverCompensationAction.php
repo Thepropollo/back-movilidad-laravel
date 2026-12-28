@@ -4,9 +4,9 @@ namespace Domain\Compensations\Actions;
 
 use Carbon\Carbon;
 use Domain\Auth\Models\DailyAttendance;
-use Domain\Workshop\Models\DeliveryReceptionAct;
 use Domain\Compensations\Models\RateConfiguration;
 use Domain\Trips\Models\RouteSheet;
+use Domain\Workshop\Models\DeliveryReceptionAct;
 
 class CalculateDriverCompensationAction
 {
@@ -43,7 +43,7 @@ class CalculateDriverCompensationAction
         $appliedRateId = $rateViaticoModel ? $rateViaticoModel->id : 1;
 
         // 3. Calcular noches afuera (Viáticos)
-        $nights = (int) $departureTime->startOfDay()->diffInDays($arrivalTime->startOfDay());
+        $nights = (int) $departureTime->copy()->startOfDay()->diffInDays($arrivalTime->copy()->startOfDay());
         $lodgingAmount = $nights * ($lodgingRate ?? $rateViatico);
         $foodAmount = $nights * ($foodRate ?? 0);
         $allowancesAmount = $lodgingAmount + $foodAmount;

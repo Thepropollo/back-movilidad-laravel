@@ -124,7 +124,7 @@ final class DocxTemplate
      *
      * @param  list<list<mixed>>  $rows
      */
-    public function fillRepeatingRows(int $tableIndex, int $templateRow, array $rows): void
+    public function fillRepeatingRows(int $tableIndex, int $templateRow, array $rows, int $reservedRows = 1): void
     {
         $table = $this->tables()[$tableIndex] ?? null;
         if (! $table) {
@@ -138,8 +138,8 @@ final class DocxTemplate
 
         $anchor = $template;
         foreach ($rows as $i => $values) {
-            if ($i === 0) {
-                $row = $template;
+            if ($i < $reservedRows && isset($trs[$templateRow + $i])) {
+                $row = $trs[$templateRow + $i];
             } else {
                 $row = $template->cloneNode(true);
                 $anchor->parentNode?->insertBefore($row, $anchor->nextSibling);
@@ -308,19 +308,37 @@ final class DocxTemplate
     {
         $this->entries['word/document.xml'] = (string) $this->dom->saveXML();
 
-        $tmp = tempnam(sys_get_temp_dir(), 'docxout');
+        // Un destino nuevo evita reemplazar el archivo reservado por tempnam,
+        // que Windows puede mantener abierto durante la inspección del archivo.
+        $work = sys_get_temp_dir().'/docxout-'.bin2hex(random_bytes(12));
+        if (! mkdir($work, 0700)) {
+            throw new RuntimeException('No se pudo preparar el documento temporal.');
+        }
+        $tmp = $work.'/documento.docx';
         $zip = new ZipArchive;
-        if ($zip->open($tmp, ZipArchive::OVERWRITE | ZipArchive::CREATE) !== true) {
-            throw new RuntimeException('No se pudo generar el .docx.');
-        }
-        foreach ($this->entries as $name => $content) {
-            $zip->addFromString($name, $content);
-        }
-        $zip->close();
-        $binary = (string) file_get_contents($tmp);
-        @unlink($tmp);
+        try {
+            if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+                throw new RuntimeException('No se pudo generar el .docx.');
+            }
+            foreach ($this->entries as $name => $content) {
+                if (! $zip->addFromString($name, $content)) {
+                    throw new RuntimeException('No se pudo completar el documento.');
+                }
+            }
+            if (! $zip->close()) {
+                throw new RuntimeException('No se pudo guardar el documento. Intente nuevamente.');
+            }
+            $binary = file_get_contents($tmp);
+            if ($binary === false || $binary === '') {
+                throw new RuntimeException('El documento generado está vacío.');
+            }
 
-        return $binary;
+            return $binary;
+        } finally {
+            unset($zip);
+            @unlink($tmp);
+            @rmdir($work);
+        }
     }
 
     // ---------------------------------------------------------------------

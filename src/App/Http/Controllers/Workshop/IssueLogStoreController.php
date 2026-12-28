@@ -18,6 +18,12 @@ class IssueLogStoreController extends Controller
             'city' => 'nullable|string|max:100',
             'issue_type' => 'nullable|string|max:50',
             'breakdown_date' => 'nullable|date|before_or_equal:today',
+        ], [
+            'breakdown_date.before_or_equal' => 'La fecha de la novedad no puede ser posterior a hoy.',
+            'breakdown_date.date' => 'Ingrese una fecha válida para la novedad.',
+            'description.required' => 'Describa la novedad que desea reportar.',
+            'description.max' => 'La descripción no debe superar los 1000 caracteres.',
+            'city.max' => 'La ciudad no debe superar los 100 caracteres.',
         ]);
 
         $issue = $action->execute(

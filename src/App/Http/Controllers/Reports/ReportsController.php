@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
 use Domain\Documents\Actions\GenerateInstitutionalDocumentAction;
-use Domain\Solicitudes\Models\MobilizationRequest;
-use Domain\Trips\Models\RouteSheet;
 use Domain\Documents\Support\OfficeConverter;
 use Domain\Documents\Support\SimplePdf;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Illuminate\Http\Request;
@@ -27,7 +27,11 @@ class ReportsController extends Controller
         if ($user->hasPermission('solicitudes.crear') && ! $user->hasPermission(['hojas_ruta.gestionar', 'solicitudes.ver_facultad', 'viajes.aprobar'])) {
             $query->where('requester_id', $user->id);
         } elseif ($user->hasPermission('solicitudes.ver_facultad') && ! $user->hasPermission('hojas_ruta.gestionar')) {
-            $query->whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
+            if (trim((string) $user->faculty_institution) === '') {
+                $query->where('requester_id', $user->id);
+            } else {
+                $query->whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
+            }
         } elseif ($user->hasPermission('viajes.aprobar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
             $query->where('mobilization_type', 'externa');
         }
@@ -355,6 +359,7 @@ class ReportsController extends Controller
             'total' => count($rows),
             'rows' => $rows,
             'summary' => $summary,
+            'headers' => array_map(fn ($key, $label) => ['key' => $key, 'label' => $label], array_keys($columns), array_values($columns)),
         ]);
     }
 

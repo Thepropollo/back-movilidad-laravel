@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "Sistema de Gestión de Transporte y Movilización Institucional - ULEAM",
-        "description": "# API del Sistema de Gestión de Transporte y Flota Institucional (ULEAM)\n\nBienvenido a la documentación oficial e interactiva de la API REST del Sistema de Transporte de la Universidad Laica Eloy Alfaro de Manabí (ULEAM), impulsada por **Scalar**.\n\n---\n\n## 🏛️ Propósito y Alcance\nEsta plataforma automatiza el ciclo integral de transporte universitario, desde la solicitud docente hasta la liquidación final de viáticos y auditoría técnica:\n1. **Gestión de Solicitudes:** Movilizaciones académicas internas (dentro de la provincia) y externas (nacionales).\n2. **Flujo de Autorizaciones:** Filtro por Secretaría/Jefatura de Transporte y Gerencia Administrativa.\n3. **Planificación y Asignación:** Generación de hojas de ruta, asignación de choferes, vehículos y agenda operativa.\n4. **Inspecciones y Mantenimiento Técnico:** Checklist digital de componentes, neumáticos, actas de entrega/recepción en garita y órdenes de taller.\n5. **Combustible:** Convenios con estaciones de servicio y órdenes de abastecimiento con código de validación.\n6. **Liquidación y Viáticos:** Cálculo transparente de horas extras y subsistencias bajo normativa institucional.\n7. **Documentos Oficiales y registro de firma de aplicación (Ed25519 con Sodium disponible; fallback HMAC usando APP_KEY):** Trazabilidad documental con sellos de tiempo, firmas criptográficas SHA-256 e interoperabilidad de códigos de calidad (PST-01-F-003, PST-01-F-006, PST-01-F-004.1, PST-01-F-003-OT, PAM-04-F-007).\n\n---\n\n## 🔐 Autenticación y Seguridad\nLa API utiliza **Laravel Sanctum** para autenticación mediante Bearer Tokens.\n- Para autenticarse, envíe una petición `POST /api/login` con sus credenciales.\n- En las peticiones posteriores, incluya la cabecera HTTP:\n  ```http\n  Authorization: Bearer <tu_token_aqui>\n  Accept: application/json\n  ```\n\n### Cuentas Semilla de Prueba (Entorno de Desarrollo)\n| Rol | Correo Institucional | Contraseña | Responsabilidad |\n| :--- | :--- | :--- | :--- |\n| **Secretaría / Admin** | `secretaria@uleam.edu.ec` | `password` | Autorizaciones, hojas de ruta, choferes, flota, combustible y compensaciones. |\n| **Docente / Solicitante** | `docente@uleam.edu.ec` | `password` | Creación de solicitudes, manifiesto de estudiantes y seguimiento. |\n| **Vicerrectorado** | `gerencia@uleam.edu.ec` | `password` | Aprobación de viajes externos a escala nacional. |\n| **Conductor / Chofer** | `conductor@uleam.edu.ec` | `password` | Aceptación de viajes, registro de paradas, novedad en ruta y viáticos. |\n| **Mecánico de Patio** | `mecanico@uleam.edu.ec` | `password` | Inspecciones pre-operacionales, actas garita y órdenes de mantenimiento. |\n| **Facultad** | `facultad@uleam.edu.ec` | `password` | Supervisión de movilizaciones adscritas a la unidad académica. |\n| **Estudiante** | `estudiante@uleam.edu.ec` | `password` | Confirmación de participación como pasajero. |\n La firma se guarda como metadato separado y no queda embebida ni certificada por una autoridad en el PDF.",
+        "description": "API de SIGMOV para solicitudes de movilización, autorizaciones, asignación de vehículos y conductores, hojas de ruta, taller, combustible, compensaciones, documentos e informes. La autenticación usa Laravel Sanctum; las consultas y operaciones respetan los roles y permisos del usuario. Para probar, utilice cuentas autorizadas de un entorno aislado.",
         "version": "1.0.0",
         "contact": {
             "name": "Dirección de Transporte y Mantenimiento - ULEAM",
@@ -59,7 +59,7 @@
         },
         {
             "name": "Documentos y Firma Digital",
-            "description": "Generación de formatos PDF de calidad con hash SHA-256, firmas digitales y verificación pública."
+            "description": "Generación y consulta de documentos institucionales en los formatos disponibles."
         },
         {
             "name": "Alertas y Notificaciones",
@@ -6198,6 +6198,193 @@
                     }
                 }
             }
+        },
+        "/api/admin/movilizaciones": {
+            "get": {
+                "tags": [
+                    "Administración Maestra"
+                ],
+                "operationId": "get_api_admin_movilizaciones",
+                "summary": "Consultar solicitudes y asignaciones",
+                "description": "Consulta de solo lectura para administrador y secretaría con permiso auditoria.ver. Permite buscar por número, solicitante, conductor, placa o ruta. issued_by identifica al emisor de la hoja; assigned_by identifica al responsable de la última asignación o reasignación.",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 150
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 50
+                        }
+                    },
+                    {
+                        "name": "assignment",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "assigned",
+                                "unassigned"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Solicitudes paginadas sin datos privados de cuentas o pasajeros",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "status": {
+                                                        "type": "string"
+                                                    },
+                                                    "mobilization_type": {
+                                                        "type": "string"
+                                                    },
+                                                    "origin": {
+                                                        "type": "string"
+                                                    },
+                                                    "destination": {
+                                                        "type": "string"
+                                                    },
+                                                    "departure_date": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "return_date": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "requester_name": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "faculty": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "route_sheet": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "trip_status": {
+                                                                "type": "string"
+                                                            },
+                                                            "driver_response": {
+                                                                "type": "string"
+                                                            },
+                                                            "driver_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "vehicle_plate": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "assigned_by": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "issued_by": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "vehicle_description": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        },
+                                        "current_page": {
+                                            "type": "integer"
+                                        },
+                                        "last_page": {
+                                            "type": "integer"
+                                        },
+                                        "per_page": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No autenticado"
+                    },
+                    "403": {
+                        "description": "Rol o permiso insuficiente"
+                    },
+                    "422": {
+                        "description": "Filtros inválidos"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -6496,6 +6683,13 @@
                             "inactivo"
                         ],
                         "example": "disponible"
+                    },
+                    "active_assignments": {
+                        "type": "array",
+                        "description": "Hojas de ruta sin cerrar, incluyendo asignaciones pendientes de respuesta o reasignación. No implica que el viaje esté en ruta.",
+                        "items": {
+                            "$ref": "#/components/schemas/ResourceAssignment"
+                        }
                     }
                 }
             },
@@ -6535,6 +6729,13 @@
                     },
                     "user": {
                         "$ref": "#/components/schemas/User"
+                    },
+                    "active_assignments": {
+                        "type": "array",
+                        "description": "Hojas de ruta sin cerrar, incluyendo asignaciones pendientes de respuesta o reasignación. No implica que el viaje esté en ruta.",
+                        "items": {
+                            "$ref": "#/components/schemas/ResourceAssignment"
+                        }
                     }
                 }
             },
@@ -6681,6 +6882,25 @@
                     "approved_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "dispute_observation": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Observación de disputa separada del comprobante; se limpia al registrar la corrección."
+                    },
+                    "payment_receipt_url": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Referencia o enlace del comprobante; una disputa no lo sobrescribe."
+                    },
+                    "payment_status": {
+                        "type": "string",
+                        "enum": [
+                            "pendiente_comprobante",
+                            "en_disputa",
+                            "confirmado_conductor",
+                            "verificado_movilidad"
+                        ]
                     }
                 }
             },
@@ -6913,6 +7133,79 @@
                                 "type": "string"
                             }
                         }
+                    }
+                }
+            },
+            "ResourceAssignment": {
+                "type": "object",
+                "properties": {
+                    "route_sheet_id": {
+                        "type": "integer"
+                    },
+                    "request_id": {
+                        "type": "integer"
+                    },
+                    "trip_status": {
+                        "type": "string",
+                        "enum": [
+                            "programado",
+                            "en_ruta",
+                            "pendiente_feedback"
+                        ]
+                    },
+                    "driver_response": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "driver_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "vehicle_plate": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "origin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "destination": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "departure_date": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "departure_time": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "return_date": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "return_time": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 }
             }
