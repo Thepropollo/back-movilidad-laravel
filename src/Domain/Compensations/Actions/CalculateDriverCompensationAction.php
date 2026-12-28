@@ -4,14 +4,20 @@ namespace Domain\Compensations\Actions;
 
 use Carbon\Carbon;
 use Domain\Auth\Models\DailyAttendance;
-use Domain\Workshop\Models\DeliveryReceptionAct;
+use Domain\Compensations\Exceptions\MissingArrivalException;
+use Domain\Compensations\Exceptions\MissingRateException;
 use Domain\Compensations\Models\RateConfiguration;
+use Domain\Compensations\Support\RateKey;
 use Domain\Trips\Models\RouteSheet;
+use Domain\Workshop\Models\DeliveryReceptionAct;
 
 class CalculateDriverCompensationAction
 {
     /**
      * Calcula de forma atómica y O(1) los viáticos y horas extras de un conductor en comisión.
+     *
+     * @throws MissingRateException si falta alguna tarifa requerida (no se usan valores por defecto).
+     * @throws MissingArrivalException si la hoja no tiene llegada (ni fecha de solicitud ni acta); no se usa la hora actual.
      */
     public function execute(int $routeSheetId): array
     {
@@ -27,82 +33,35 @@ class CalculateDriverCompensationAction
             ->where('registration_type', 'llegada')
             ->first();
 
-        $departureTime = $salidaAct ? Carbon::parse($salidaAct->created_at) : Carbon::parse($routeSheet->created_at);
-        $arrivalTime = $llegadaAct ? Carbon::parse($llegadaAct->created_at) : Carbon::now();
+        // created_at de las actas es el momento del registro, no del viaje: la hora real sale de la solicitud.
+        // shortcut: solicitudes sin hora (columna nullable) usan 00:00; las actas solo si no hay fecha.
+        $request = $routeSheet->request;
+        $departureTime = $this->eventTime($request?->departure_date, $request?->departure_time)
+            ?? ($salidaAct ? Carbon::parse($salidaAct->created_at) : Carbon::parse($routeSheet->created_at));
+        $arrivalTime = $this->eventTime($request?->return_date, $request?->return_time)
+            ?? ($llegadaAct ? Carbon::parse($llegadaAct->created_at) : null);
+        if ($arrivalTime === null) {
+            throw new MissingArrivalException;
+        }
 
-        // 2. Obtener las tarifas configuradas
-        $rateViaticoModel = RateConfiguration::where('rate_key', 'viatico_diario')->first();
-        // Una tarifa suspendida vale 0; una que no existe usa el valor por defecto.
-        $lodgingRate = RateConfiguration::amount('alojamiento_diario');
-        $foodRate = RateConfiguration::amount('alimentacion_diaria');
-        $rateViatico = $lodgingRate !== null || $foodRate !== null
-            ? ($lodgingRate ?? 0) + ($foodRate ?? 0)
-            : (RateConfiguration::amount('viatico_diario') ?? 80.00);
-        $rate50 = RateConfiguration::amount('extra_50') ?? 5.00;
-        $rate100 = RateConfiguration::amount('extra_100') ?? 7.50;
-        $appliedRateId = $rateViaticoModel ? $rateViaticoModel->id : 1;
+        // 2. Tarifas vigentes. Suspendida = 0 (ese concepto no se paga); inexistente = error.
+        $lodgingRate = $this->requiredRate(RateKey::ALOJAMIENTO);
+        $foodRate = $this->requiredRate(RateKey::ALIMENTACION);
+        $rate50 = $this->requiredRate(RateKey::EXTRA_50);
+        $rate100 = $this->requiredRate(RateKey::EXTRA_100);
+        // applied_rate_id (no nulo en el esquema) apunta a la tarifa principal de la fórmula; los montos quedan en los snapshots.
+        $appliedRateId = RateConfiguration::where('rate_key', RateKey::ALOJAMIENTO)->value('id');
 
         // 3. Calcular noches afuera (Viáticos)
-        $nights = (int) $departureTime->startOfDay()->diffInDays($arrivalTime->startOfDay());
-        $lodgingAmount = $nights * ($lodgingRate ?? $rateViatico);
-        $foodAmount = $nights * ($foodRate ?? 0);
+        // Alojamiento: por noche. Alimentación: por día de comisión (inclusive), como indica su tarifa.
+        $nights = (int) $departureTime->copy()->startOfDay()->diffInDays($arrivalTime->copy()->startOfDay());
+        $commissionDays = $nights + 1;
+        $lodgingAmount = $nights * $lodgingRate;
+        $foodAmount = $commissionDays * $foodRate;
         $allowancesAmount = $lodgingAmount + $foodAmount;
 
         // 4. Calcular horas extras (50% Suplementarias vs 100% Extraordinarias)
-        $overtime50Hours = 0.0;
-        $overtime100Hours = 0.0;
-
-        $startDate = $departureTime->copy()->startOfDay();
-        $endDate = $arrivalTime->copy()->startOfDay();
-
-        // Iterar día por día para evaluar las horas comisionadas fuera de jornada
-        for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-            $isWeekend = $date->isWeekend();
-
-            // Rango de comisiones en este día específico
-            $dayStart = $date->copy()->startOfDay();
-            $dayEnd = $date->copy()->endOfDay();
-
-            // Si es el primer día, comienza a la hora de salida
-            if ($date->isSameDay($departureTime)) {
-                $dayStart = $departureTime;
-            }
-            // Si es el último día, termina a la hora de llegada
-            if ($date->isSameDay($arrivalTime)) {
-                $dayEnd = $arrivalTime;
-            }
-
-            $hoursWorkedThisDay = max(0.0, $dayStart->diffInMinutes($dayEnd) / 60.0);
-
-            if ($isWeekend) {
-                // Fines de semana = 100% Extraordinarias
-                $overtime100Hours += $hoursWorkedThisDay;
-            } else {
-                // Entre semana = Buscar asistencia o asumir jornada de 8:00 a 17:00 (excluyendo almuerzo de 12:00 a 13:00)
-                $attendance = DailyAttendance::where('driver_id', $driver->id)
-                    ->where('date', $date->toDateString())
-                    ->first();
-
-                $workStart = $attendance ? Carbon::createFromTimeString($attendance->check_in_time) : Carbon::createFromTimeString('08:00:00');
-                $workEnd = $attendance ? Carbon::createFromTimeString($attendance->check_out_time) : Carbon::createFromTimeString('17:00:00');
-
-                // Ajustar horas con la fecha del día actual
-                $workStart = $date->copy()->setTime($workStart->hour, $workStart->minute, $workStart->second);
-                $workEnd = $date->copy()->setTime($workEnd->hour, $workEnd->minute, $workEnd->second);
-
-                // Calcular horas trabajadas antes del inicio de jornada y después del fin de jornada
-                if ($dayStart->lt($workStart)) {
-                    $overtime50Hours += max(0.0, $dayStart->diffInMinutes(min($dayEnd, $workStart)) / 60.0);
-                }
-                if ($dayEnd->gt($workEnd)) {
-                    $overtime50Hours += max(0.0, max($dayStart, $workEnd)->diffInMinutes($dayEnd) / 60.0);
-                }
-            }
-        }
-
-        // Redondear horas
-        $overtime50Hours = round($overtime50Hours, 2);
-        $overtime100Hours = round($overtime100Hours, 2);
+        [$overtime50Hours, $overtime100Hours] = $this->overtimeHours($driver->id, $departureTime, $arrivalTime);
 
         $overtime50Amount = $overtime50Hours * $rate50;
         $overtime100Amount = $overtime100Hours * $rate100;
@@ -112,9 +71,10 @@ class CalculateDriverCompensationAction
             'route_sheet_id' => $routeSheetId,
             'applied_rate_id' => $appliedRateId,
             'nights_outside' => $nights,
+            'commission_days' => $commissionDays,
             'allowances_amount' => round($allowancesAmount, 2),
-            'lodging_rate' => round($lodgingRate ?? $rateViatico, 2),
-            'food_rate' => round($foodRate ?? 0, 2),
+            'lodging_rate' => round($lodgingRate, 2),
+            'food_rate' => round($foodRate, 2),
             'lodging_amount' => round($lodgingAmount, 2),
             'food_amount' => round($foodAmount, 2),
             'overtime_50_hours' => $overtime50Hours,
@@ -127,5 +87,91 @@ class CalculateDriverCompensationAction
             'departure_real' => $departureTime->toDateTimeString(),
             'arrival_real' => $arrivalTime->toDateTimeString(),
         ];
+    }
+
+    private function requiredRate(string $key): float
+    {
+        $amount = RateConfiguration::amount($key);
+        if ($amount === null) {
+            throw new MissingRateException($key);
+        }
+
+        return $amount;
+    }
+
+    /** @return array{0: float, 1: float} [horas 50 %, horas 100 %] de la comisión, día por día. */
+    private function overtimeHours(int $driverId, Carbon $departure, Carbon $arrival): array
+    {
+        $hours50 = 0.0;
+        $hours100 = 0.0;
+        $lastDay = $arrival->copy()->startOfDay();
+
+        for ($date = $departure->copy()->startOfDay(); $date->lte($lastDay); $date->addDay()) {
+            // Primer y último día acotados por la salida y la llegada reales.
+            $dayStart = $date->isSameDay($departure) ? $departure : $date->copy()->startOfDay();
+            $dayEnd = $date->isSameDay($arrival) ? $arrival : $date->copy()->addDay()->startOfDay();
+
+            [$day50, $day100] = $this->dayOvertime($driverId, $date, $dayStart, $dayEnd);
+            $hours50 += $day50;
+            $hours100 += $day100;
+        }
+
+        return [round($hours50, 2), round($hours100, 2)];
+    }
+
+    /** @return array{0: float, 1: float} */
+    private function dayOvertime(int $driverId, Carbon $date, Carbon $from, Carbon $to): array
+    {
+        // Fin de semana y feriado: 100 % las 24 horas.
+        if ($date->isWeekend() || $this->isHoliday($date)) {
+            return [0.0, $this->hoursBetween($from, $to)];
+        }
+
+        [$workStart, $workEnd] = $this->workWindow($driverId, $date);
+        $nightEnd = $this->atTime($date, config('compensations.jornada.madrugada_fin'));
+
+        // Madrugada 00:00-06:00 al 100 %; resto antes de la jornada y después de la jornada al 50 %.
+        $hours100 = $this->hoursBetween($from, $to->min($nightEnd));
+        $hours50 = $this->hoursBetween($from->max($nightEnd), $to->min($workStart))
+            + $this->hoursBetween($from->max($workEnd), $to);
+
+        return [$hours50, $hours100];
+    }
+
+    private function hoursBetween(Carbon $from, Carbon $to): float
+    {
+        return $to->gt($from) ? $from->diffInMinutes($to) / 60.0 : 0.0;
+    }
+
+    /** @return array{0: Carbon, 1: Carbon} Inicio y fin de jornada del día (asistencia si existe, si no config). */
+    private function workWindow(int $driverId, Carbon $date): array
+    {
+        $attendance = DailyAttendance::where('driver_id', $driverId)
+            ->where('date', $date->toDateString())
+            ->first();
+
+        return [
+            $this->atTime($date, $attendance?->check_in_time ?? config('compensations.jornada.inicio')),
+            $this->atTime($date, $attendance?->check_out_time ?? config('compensations.jornada.fin')),
+        ];
+    }
+
+    private function isHoliday(Carbon $date): bool
+    {
+        return in_array($date->toDateString(), config('compensations.feriados', []), true);
+    }
+
+    private function atTime(Carbon $date, string $time): Carbon
+    {
+        return Carbon::parse($date->toDateString().' '.$time);
+    }
+
+    private function eventTime(?Carbon $date, ?string $time): ?Carbon
+    {
+        if ($date === null) {
+            return null;
+        }
+
+        return Carbon::parse($date->toDateString().' '.($time ?: '00:00:00'));
     }
 }

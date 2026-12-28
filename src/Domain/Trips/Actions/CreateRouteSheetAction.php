@@ -21,6 +21,7 @@ class CreateRouteSheetAction
     {
         return DB::transaction(function () use ($requestId, $vehicleId, $driverId, $transportChiefId, $ipAddress) {
             $request = MobilizationRequest::query()->lockForUpdate()->findOrFail($requestId);
+            $request->ensureFundsDeclared();
 
             $assignable = $request->mobilization_type === 'interna'
                 ? in_array($request->status, ['autorizada_secretaria', 'pendiente'], true)
@@ -40,11 +41,7 @@ class CreateRouteSheetAction
 
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
 
-            if ($vehicle->current_mileage >= $vehicle->next_oil_change_mileage) {
-                throw ValidationException::withMessages([
-                    'vehicle_id' => ['Unidad bloqueada: requiere cambio de aceite preventivo.'],
-                ]);
-            }
+            $vehicle->ensureNotOilChangeOverdue();
 
             $vehicle->ensureCanCarry((int) $request->occupant_count);
 
@@ -94,7 +91,7 @@ class CreateRouteSheetAction
                 ->where(function ($query) use ($vehicleId, $driverId) {
                     $query->where('vehicle_id', $vehicleId)->orWhere('driver_id', $driverId);
                 })
-                ->whereIn('trip_status', ['programado', 'en_ruta', 'pendiente_feedback'])
+                ->whereIn('trip_status', ['programado', 'en_ruta'])
                 ->where(function ($query) {
                     $query->whereNull('driver_response')->orWhere('driver_response', '!=', 'rechazado');
                 })

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Compensations;
 
 use App\Http\Controllers\Controller;
-use Domain\Requests\Models\DriverCompensation;
+use Domain\Compensations\Models\DriverCompensation;
 use Illuminate\Http\Request;
 
 class DriverCompensationLiquidadasController extends Controller

@@ -23,7 +23,7 @@ class VehicleListController extends Controller
             ->mapWithKeys(fn (string $fuel) => [$fuel => RateConfiguration::amount("precio_{$fuel}") ?: null]);
 
         $vehicles = Vehicle::with(['legalDocuments', 'consumptionCategory'])->get()->map(function ($vehicle) use ($prices) {
-            $oilChangeRequired = $vehicle->current_mileage >= $vehicle->next_oil_change_mileage;
+            $oilChangeRequired = $vehicle->isOilChangeOverdue();
 
             $statusLabel = 'available';
             $statusDetails = 'Disponible';

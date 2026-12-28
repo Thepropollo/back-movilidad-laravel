@@ -16,6 +16,7 @@ class GenerarDocumentoDatosObligatoriosTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        User::where('email', 'docente@uleam.edu.ec')->update(['job_title' => 'Docente']);
     }
 
     public function test_orden_movilizacion_sin_chofer_asignado_no_se_genera(): void
@@ -26,6 +27,7 @@ class GenerarDocumentoDatosObligatoriosTest extends TestCase
             'origin' => 'MANTA',
             'destination' => 'PORTOVIEJO',
             'travel_reason' => 'Prueba datos obligatorios',
+            'fund_declaration_accepted_at' => now(),
             'departure_date' => today()->addDay()->toDateString(),
             'departure_time' => '09:00',
             'return_date' => today()->addDay()->toDateString(),
@@ -40,7 +42,7 @@ class GenerarDocumentoDatosObligatoriosTest extends TestCase
         $this->actingAs($secretaria)
             ->postJson('/api/documentos/generar', ['type' => 'orden_movilizacion', 'request_id' => $request->id])
             ->assertStatus(422)
-            ->assertJsonFragment(['message' => 'Faltan datos para generar este documento: '.'Hoja de ruta: chofer, Chofer: cédula, Chofer: tipo de licencia, Vehículo: placa, Vehículo: matrícula.']);
+            ->assertJsonFragment(['message' => 'Faltan datos para generar este documento: '.'Hoja de ruta: chofer, Chofer: cédula, Chofer: tipo de licencia, Vehículo: placa, Vehículo: matrícula, Solicitud: número de comunicación, Firmante de la autorización.']);
 
         $this->assertSame(0, GeneratedDocument::where('request_id', $request->id)->count());
     }

@@ -834,6 +834,52 @@ paths:
                 rejection_reason:
                   type: string
                   example: Licencia médica justificada
+  /api/hojas-ruta/{id}/cerrar-administrativo:
+    post:
+      tags:
+      - Hojas de Ruta y Agenda
+      summary: Cierre administrativo de hoja atascada en pendiente_feedback
+      description: Solo secretaría. Cierra una hoja atascada y libera vehículo y conductor si no tienen otra hoja activa. El motivo es obligatorio.
+      operationId: post_api_hojas-ruta_id_cerrar-administrativo
+      responses:
+        '200':
+          description: Hoja cerrada administrativamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Solo secretaría puede cerrar hojas administrativamente
+        '422':
+          description: Motivo ausente o inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - motivo
+              properties:
+                motivo:
+                  type: string
+                  minLength: 10
+                  maxLength: 1000
+                  example: Hoja atascada tras llegada sin evaluación del docente.
   /api/hojas-ruta/{id}/paradas:
     get:
       tags:
@@ -1682,6 +1728,29 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+  /api/compensaciones/{hoja_ruta_id}/comprobante:
+    get:
+      tags:
+      - Compensaciones y Viáticos
+      summary: Descargar comprobante de compensación de una hoja de ruta
+      operationId: get_api_compensaciones_hoja_ruta_id_comprobante
+      responses:
+        '200':
+          description: Archivo del comprobante
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '404':
+          description: La hoja de ruta no tiene comprobante disponible
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: hoja_ruta_id
+        in: path
+        required: true
+        schema:
+          type: integer
   /api/compensaciones/comprobantes:
     post:
       tags:
@@ -2179,6 +2248,22 @@ paths:
                 mileage:
                   type: number
                   example: 45430.0
+  /api/cambios-aceite-vencidos:
+    get:
+      tags:
+      - Taller y Garita
+      summary: Vehículos con cambio de aceite vencido sin orden de taller abierta
+      description: Lista las unidades cuyo kilometraje superó el próximo cambio de aceite, excluidas las que ya tienen orden abierta o están en viaje.
+      operationId: get_api_cambios-aceite-vencidos
+      responses:
+        '200':
+          description: Listado de vehículos con aceite vencido
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+      security:
+      - bearerAuth: []
   /api/ordenes-taller:
     get:
       tags:
@@ -2433,6 +2518,66 @@ paths:
         in: query
         schema:
           type: string
+  /api/documentos/requisitos:
+    get:
+      tags:
+      - Documentos y Firma Digital
+      summary: Datos obligatorios que faltan para emitir un documento
+      description: Indica si el formato puede generarse con los vínculos indicados y, si no, qué datos faltan. La interfaz deshabilita "Generar" cuando can_generate es false.
+      operationId: get_api_documentos_requisitos
+      parameters:
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: request_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: work_order_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: issue_log_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  can_generate:
+                    type: boolean
+                  missing:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
   /api/documentos/generar:
     post:
       tags:

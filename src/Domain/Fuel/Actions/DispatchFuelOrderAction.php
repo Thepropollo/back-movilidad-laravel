@@ -3,6 +3,7 @@
 namespace Domain\Fuel\Actions;
 
 use Carbon\Carbon;
+use Domain\Fuel\Enums\FuelType;
 use Domain\Fuel\Models\FuelOrder;
 use Domain\Compensations\Models\RateConfiguration;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,9 @@ class DispatchFuelOrderAction
                 ]);
             }
 
+            // 2b. La estación del vale debe estar activa
+            $this->ensureStationActive($fuelOrder);
+
             // 3. Validar cupo de galones reales frente a autorizados
             if ($actualDispatchedGallons > $fuelOrder->authorized_gallons) {
                 throw ValidationException::withMessages([
@@ -49,10 +53,10 @@ class DispatchFuelOrderAction
 
             // 3b. El precio por galón no puede superar el 50% sobre la tarifa configurada para el combustible.
             // Precio suspendido: no se controla.
-            $referencePrice = RateConfiguration::where('rate_key', 'precio_'.$fuelOrder->dispatched_fuel_type)->where('is_active', true)->value('rate_value');
-            if ($referencePrice !== null && $totalAmountPaid / $actualDispatchedGallons > (float) $referencePrice * 1.5) {
+            $referencePrice = $this->referencePrice($fuelOrder);
+            if ($referencePrice !== null && $totalAmountPaid / $actualDispatchedGallons > $referencePrice * 1.5) {
                 throw ValidationException::withMessages([
-                    'valor_total_pagado' => ['El valor pagado no corresponde al precio por galón de '.$fuelOrder->dispatched_fuel_type.' (referencia USD '.number_format((float) $referencePrice, 2).').'],
+                    'valor_total_pagado' => ['El valor pagado no corresponde al precio por galón de '.$fuelOrder->dispatched_fuel_type.' (referencia USD '.number_format($referencePrice, 2).').'],
                 ]);
             }
 
@@ -66,5 +70,28 @@ class DispatchFuelOrderAction
 
             return $fuelOrder;
         });
+    }
+
+    /** Tarifa activa del combustible del vale; null si no hay tipo válido o la tarifa está suspendida. */
+    private function referencePrice(FuelOrder $fuelOrder): ?float
+    {
+        $fuelType = FuelType::fromLoose($fuelOrder->dispatched_fuel_type);
+        if ($fuelType === null) {
+            return null;
+        }
+
+        $rate = RateConfiguration::where('rate_key', $fuelType->rateKey())->where('is_active', true)->value('rate_value');
+
+        return $rate === null ? null : (float) $rate;
+    }
+
+    /** shortcut: no existe modelo de asignación despachador-estación; solo se valida que la estación esté activa. Revisar si se agrega esa tabla. */
+    private function ensureStationActive(FuelOrder $fuelOrder): void
+    {
+        if (! $fuelOrder->station?->active_agreement) {
+            throw ValidationException::withMessages([
+                'order_code' => ['La estación de servicio de este vale no tiene un convenio activo. No se puede despachar.'],
+            ]);
+        }
     }
 }

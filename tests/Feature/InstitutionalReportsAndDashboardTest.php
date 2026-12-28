@@ -18,6 +18,8 @@ class InstitutionalReportsAndDashboardTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        // El solicitante de los formularios debe tener cargo: la plantilla lo imprime.
+        User::where('email', 'docente@uleam.edu.ec')->update(['job_title' => 'Docente']);
     }
 
     public function test_secretaria_dashboard_incluye_cola_y_kpis(): void
@@ -99,8 +101,10 @@ class InstitutionalReportsAndDashboardTest extends TestCase
 
         $this->actingAsEmail('docente@uleam.edu.ec');
         $after = collect($this->getJson('/api/alertas')->assertOk()->json('alerts'));
+        // Solo el aviso de esta solicitud: el seed deja otras solicitudes del docente en trámite.
         $this->assertFalse(
-            $after->contains(fn (array $alert) => $alert['type'] === 'solicitud_en_tramite'),
+            $after->contains(fn (array $alert) => $alert['type'] === 'solicitud_en_tramite'
+                && ($alert['detail']['motivo'] ?? null) === 'Práctica de campo para línea de proceso'),
             'Al autorizar, el aviso de espera en Secretaría debe desaparecer.'
         );
         $this->assertTrue(
@@ -157,7 +161,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'return_date' => now()->addDays(4)->toDateString(),
             'return_time' => '18:00',
             'declaracion_fondos_aceptada' => true,
-            'occupant_count' => 12,
+            'occupant_count' => 5,
             'activity_type' => 'visitas_academicas',
             'academic_program' => 'Sistemas',
         ])->assertCreated()->json('request.id');
@@ -195,7 +199,7 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             'return_date' => now()->addDays(4)->toDateString(),
             'return_time' => '18:00',
             'declaracion_fondos_aceptada' => true,
-            'occupant_count' => 12,
+            'occupant_count' => 5,
             'activity_type' => 'visitas_academicas',
             'academic_program' => 'Sistemas',
         ])->assertCreated()->json('request.id');
@@ -218,14 +222,15 @@ class InstitutionalReportsAndDashboardTest extends TestCase
             ->count());
     }
 
-    public function test_orden_se_regenera_al_descargar_con_datos_actuales(): void
+    public function test_orden_descarga_el_archivo_guardado_sin_regenerar(): void
     {
         $documentId = $this->crearOrdenParaDocumento('PORTOVIEJO VIEJO');
         $requestId = GeneratedDocument::findOrFail($documentId)->request_id;
         MobilizationRequest::query()->whereKey($requestId)->update(['destination' => 'PORTOVIEJO NUEVO']);
 
         $docx = $this->docxText($this->get("/api/documentos/{$documentId}/archivo")->streamedContent());
-        $this->assertStringContainsString('PORTOVIEJO NUEVO', $docx);
+        $this->assertStringContainsString('PORTOVIEJO VIEJO', $docx);
+        $this->assertStringNotContainsString('PORTOVIEJO NUEVO', $docx);
     }
 
     private function docxText(string $binary): string

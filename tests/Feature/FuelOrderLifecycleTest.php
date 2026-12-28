@@ -6,6 +6,7 @@ use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
 use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Trips\Models\RouteSheet;
+use Domain\Fuel\Models\FuelOrder;
 use Domain\Fuel\Models\ServiceStation;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,6 +48,43 @@ class FuelOrderLifecycleTest extends TestCase
 
         $this->actingAs($secretariat)->patchJson("/api/ordenes-combustible/{$order['order_code']}/despachar", $dispatch)
             ->assertUnprocessable();
+    }
+
+    public function test_precio_se_controla_aunque_el_tipo_del_vale_venga_en_mayusculas(): void
+    {
+        $secretariat = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+        $order = $this->emitOrder($secretariat);
+        FuelOrder::where('order_code', $order['order_code'])->update(['dispatched_fuel_type' => 'Diesel']);
+
+        // Tarifa diésel 1.80 USD: el tope es 2.70 por galón; 1 galón a 2.71 debe rechazarse.
+        $this->actingAs($secretariat)->patchJson("/api/ordenes-combustible/{$order['order_code']}/despachar", [
+            'galones_reales_despachados' => 1,
+            'valor_total_pagado' => 2.71,
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'El valor pagado no corresponde al precio por galón de Diesel (referencia USD 1.80).');
+    }
+
+    public function test_no_se_despacha_un_vale_cuya_estacion_no_tiene_convenio_activo(): void
+    {
+        $secretariat = User::where('email', 'secretaria@uleam.edu.ec')->firstOrFail();
+        $order = $this->emitOrder($secretariat);
+        ServiceStation::where('id', $order['station_id'])->update(['active_agreement' => false]);
+
+        $this->actingAs($secretariat)->patchJson("/api/ordenes-combustible/{$order['order_code']}/despachar", [
+            'galones_reales_despachados' => 1,
+            'valor_total_pagado' => 1,
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'La estación de servicio de este vale no tiene un convenio activo. No se puede despachar.');
+    }
+
+    private function emitOrder($secretariat): array
+    {
+        $station = ServiceStation::where('active_agreement', true)->firstOrFail();
+
+        return $this->actingAs($secretariat)->postJson('/api/ordenes-combustible', [
+            'route_sheet_id' => $this->createSheet()->id,
+            'station_id' => $station->id,
+        ])->assertCreated()->json('fuel_order');
     }
 
     private function createSheet(): RouteSheet

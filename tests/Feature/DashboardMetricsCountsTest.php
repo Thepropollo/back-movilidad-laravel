@@ -80,6 +80,29 @@ class DashboardMetricsCountsTest extends TestCase
         $this->assertSame($before + 1, $this->queueCount('driver'));
     }
 
+    public function test_por_asignar_usa_el_mismo_criterio_que_la_pantalla_de_asignar(): void
+    {
+        $before = $this->kpiValue('asignar');
+        $requester = User::where('email', 'docente@uleam.edu.ec')->firstOrFail();
+
+        // Externa en autorizada_secretaria: la pantalla de asignar no la muestra.
+        $this->makeRequest($requester, 'externa', 'autorizada_secretaria');
+        $this->assertSame($before, $this->kpiValue('asignar'));
+
+        // Interna autorizada y externa aprobada por Gerencia sí se muestran.
+        $this->makeRequest($requester, 'interna', 'autorizada_secretaria');
+        $this->makeRequest($requester, 'externa', 'aprobado_gerencia');
+        $this->assertSame($before + 2, $this->kpiValue('asignar'));
+    }
+
+    private function kpiValue(string $key): int
+    {
+        $kpi = collect($this->getJson('/api/dashboard/metrics?focus=secretaria')->assertOk()->json('kpis'))
+            ->firstWhere('key', $key);
+
+        return (int) $kpi['value'];
+    }
+
     private function queueCount(string $id): int
     {
         $item = collect($this->getJson('/api/dashboard/metrics?focus=secretaria')->assertOk()->json('queue'))

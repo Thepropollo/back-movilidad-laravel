@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Workshop;
 
 use App\Http\Controllers\Controller;
 use Domain\Workshop\Actions\CloseWorkOrderAction;
-use Domain\Workshop\Models\WorkshopWorkOrder;
+use Domain\Workshop\Support\WorkOrderVisibility;
 use Illuminate\Http\Request;
 
 class CloseWorkOrderController extends Controller
@@ -20,11 +20,7 @@ class CloseWorkOrderController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        if ($user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')
-            && ! WorkshopWorkOrder::query()
-                ->whereKey($id)
-                ->where('responsible_mechanic_id', $user->id)
-                ->exists()) {
+        if (! WorkOrderVisibility::canAccess($user, (int) $id)) {
             return response()->json(['message' => 'No tiene acceso a esta orden de taller.'], 403);
         }
 

@@ -118,6 +118,13 @@ class SolicitudStoreController extends Controller
         $dto = MobilizationRequestData::fromRequest($request, $user->id, $estimatedDays, $projectedCost);
         $mobilizationRequest = $this->createAction->execute($dto);
 
+        // Constancia de la declaración: quién certificó los fondos, cuándo y por qué monto.
+        $mobilizationRequest->update([
+            'fund_declaration_accepted_at' => now(),
+            'fund_declaration_user_id' => $user->id,
+            'fund_declaration_amount' => $projectedCost,
+        ]);
+
         return response()->json([
             'message' => 'Solicitud de movilización registrada exitosamente.',
             'request' => $mobilizationRequest,

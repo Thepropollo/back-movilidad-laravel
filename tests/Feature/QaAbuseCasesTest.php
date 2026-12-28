@@ -13,13 +13,14 @@ use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\AsignaHojaRuta;
+use Tests\Concerns\VehiculoLibre;
 use Tests\TestCase;
 
 /** Regresiones del QA: entradas raras o fuera de orden que antes se aceptaban. */
 class QaAbuseCasesTest extends TestCase
 {
     use AsignaHojaRuta;
-    use RefreshDatabase;
+    use RefreshDatabase, VehiculoLibre;
 
     protected function setUp(): void
     {
@@ -67,7 +68,7 @@ class QaAbuseCasesTest extends TestCase
     public function test_viaje_no_sale_con_vehiculo_en_taller_ni_se_paga_antes_de_tiempo(): void
     {
         $sheetId = $this->acceptedTrip();
-        $vehicleId = Vehicle::where('plate', 'MBA-2468')->value('id');
+        $vehicleId = $this->vehiculoLibreId();
 
         $this->as('mecanico@uleam.edu.ec');
         $components = collect($this->getJson('/api/inspecciones/componentes')->json())->values();
@@ -85,7 +86,7 @@ class QaAbuseCasesTest extends TestCase
 
         $this->as('secretaria@uleam.edu.ec');
         $this->postJson("/api/compensaciones/{$sheetId}/liquidar", ['comprobante_pago_url' => 'TRX-1'])->assertUnprocessable();
-        $this->postJson("/api/compensaciones/{$sheetId}/aprobar")->assertNotFound();
+        $this->postJson("/api/compensaciones/{$sheetId}/aprobar")->assertUnprocessable();
         $this->assertSame('en_taller', Vehicle::find($vehicleId)->operational_status);
     }
 
@@ -192,8 +193,8 @@ class QaAbuseCasesTest extends TestCase
 
         $this->postJson("/api/solicitudes/{$requestId}/participantes", ['user_id' => $student->id])->assertStatus(422);
         $this->as('e1314433382@live.uleam.edu.ec');
-        $this->patchJson("/api/participantes/{$invitationId}/responder", ['action' => 'accept'])->assertStatus(422);
-        $this->patchJson("/api/participantes/{$invitationId}/responder", ['action' => 'reject', 'reason' => 'Tarde'])->assertOk();
+        $this->patchJson("/api/participantes/{$invitationId}/responder", ['action' => 'accept'])->assertStatus(409);
+        $this->patchJson("/api/participantes/{$invitationId}/responder", ['action' => 'reject', 'reason' => 'Tarde'])->assertStatus(409);
     }
 
     private function acceptedTrip(?int $driverId = null, string $driverEmail = 'conductor1@uleam.edu.ec'): int
@@ -203,7 +204,7 @@ class QaAbuseCasesTest extends TestCase
         $this->patchJson("/api/solicitudes/{$requestId}/autorizar-secretaria", ['action' => 'approve'])->assertOk();
         $sheetId = $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
-            'vehicle_id' => Vehicle::where('plate', 'MBA-2468')->value('id'),
+            'vehicle_id' => $this->vehiculoLibreId(),
             'driver_id' => $driverId ?? Driver::where('user_id', User::where('email', $driverEmail)->value('id'))->value('id'),
         ])->assertCreated()->json('route_sheet.id');
 

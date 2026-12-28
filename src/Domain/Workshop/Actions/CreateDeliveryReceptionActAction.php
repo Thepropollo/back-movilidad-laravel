@@ -3,6 +3,7 @@
 namespace Domain\Workshop\Actions;
 
 use Carbon\Carbon;
+use Domain\Auth\Models\User;
 use Domain\Workshop\Models\ActChecklistDetail;
 use Domain\Workshop\Models\ChecklistInventoryComponent;
 use Domain\Workshop\Models\DeliveryReceptionAct;
@@ -93,6 +94,10 @@ class CreateDeliveryReceptionActAction
                 RouteSheet::assertPlausibleMileageJump($lastReading, $checkpointMileage);
             }
 
+            // Solo un mecánico abre orden por aceite; otros firmantes guardan el acta sin orden.
+            $oilDue = $vehicle->isOilChangeOverdue($checkpointMileage)
+                && User::query()->find($mechanicOrGuardId)?->hasRole('mecanico');
+
             // 2. Crear acta de entrega/recepción
             $act = DeliveryReceptionAct::create([
                 'route_sheet_id' => $routeSheetId,
@@ -151,6 +156,26 @@ class CreateDeliveryReceptionActAction
                         'trip_status' => 'pendiente_feedback',
                     ]);
                 }
+            } elseif ($oilDue) {
+                // Cambio de aceite vencido: el mecánico abre la orden y el vehículo queda en taller (no en viaje).
+                $vehicle->update(['current_mileage' => $checkpointMileage]);
+
+                if ($registrationType === 'llegada') {
+                    $routeSheet->update([
+                        'final_mileage' => $checkpointMileage,
+                        'trip_status' => 'pendiente_feedback',
+                    ]);
+                }
+
+                app(CreateWorkOrderAction::class)->execute(
+                    issueLogId: null,
+                    vehicleId: $vehicle->id,
+                    mechanicId: $mechanicOrGuardId,
+                    supervisorId: (int) $routeSheet->transport_chief_id,
+                    maintenanceType: 'cambio_aceite',
+                    workDetails: "Cambio de aceite vencido en inspección de {$registrationType} (km {$checkpointMileage}).",
+                    pendingRouteSheetId: $routeSheet->id,
+                );
             } else {
                 // CAMINO FELIZ
                 if ($registrationType === 'salida') {
@@ -175,8 +200,12 @@ class CreateDeliveryReceptionActAction
                         'current_mileage' => $checkpointMileage,
                     ]);
 
-                    // El conductor se libera al cerrar la liquidación financiera.
                 }
+            }
+
+            // Al registrar la llegada el conductor queda libre; la evaluación y la liquidación no lo bloquean.
+            if ($registrationType === 'llegada' && $routeSheet->driver) {
+                $routeSheet->driver->update(['is_available' => true]);
             }
 
             return $act;

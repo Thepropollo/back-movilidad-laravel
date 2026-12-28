@@ -206,8 +206,9 @@ class OctoberOperationalSeeder extends Seeder
                     'year' => 2023,
                     'color' => 'Blanco Institucional',
                     'fuel_type' => 'diesel',
-                    'current_mileage' => 48250,
-                    'next_oil_change_mileage' => 50000,
+                    'seats' => 5,
+                    'current_mileage' => 53200,
+                    'next_oil_change_mileage' => 50000, // Aceite vencido sin orden cambio_aceite (ver órdenes más abajo)
                     'operational_status' => 'en_viaje', // En viaje HOY hacia Guayaquil
                 ]
             );
@@ -220,6 +221,7 @@ class OctoberOperationalSeeder extends Seeder
                     'year' => 2022,
                     'color' => 'Plateado',
                     'fuel_type' => 'diesel',
+                    'seats' => 16,
                     'current_mileage' => 62100,
                     'next_oil_change_mileage' => 65000,
                     'operational_status' => 'disponible',
@@ -234,6 +236,7 @@ class OctoberOperationalSeeder extends Seeder
                     'year' => 2021,
                     'color' => 'Gris Plomo',
                     'fuel_type' => 'diesel',
+                    'seats' => 5,
                     'current_mileage' => 84300,
                     'next_oil_change_mileage' => 85000,
                     'operational_status' => 'en_taller', // En taller actualmente
@@ -248,9 +251,21 @@ class OctoberOperationalSeeder extends Seeder
                     'year' => 2020,
                     'color' => 'Azul Marino ULEAM',
                     'fuel_type' => 'diesel',
-                    'current_mileage' => 112400,
-                    'next_oil_change_mileage' => 115000,
+                    'seats' => 38,
+                    'current_mileage' => 118400,
+                    'next_oil_change_mileage' => 123400, // Cambio de aceite cerrado (orden cambio_aceite abajo): current + 5000
                     'operational_status' => 'en_viaje', // Chofer ya aceptó la salida del bus
+                ]
+            );
+            // Cambio de aceite cerrado: CloseWorkOrderAction deja next = current + 5000
+            WorkshopWorkOrder::firstOrCreate(
+                ['vehicle_id' => $vehiculoBus->id, 'maintenance_type' => 'cambio_aceite', 'entry_date' => self::desplazar('2026-11-20 08:00:00')],
+                [
+                    'responsible_mechanic_id' => $mecanico?->id ?? 1,
+                    'supervisor_id' => $secretaria?->id ?? 1,
+                    'work_details' => 'Cambio de aceite de motor y filtro de aceite.',
+                    'work_performed' => 'Cambio de aceite de motor y filtro de aceite.',
+                    'exit_date' => Carbon::parse(self::desplazar('2026-11-20 11:00:00')),
                 ]
             );
 
@@ -262,11 +277,22 @@ class OctoberOperationalSeeder extends Seeder
                     'year' => 2022,
                     'color' => 'Negro',
                     'fuel_type' => 'super',
+                    'seats' => 5,
                     'current_mileage' => 50150,
                     'next_oil_change_mileage' => 50000, // Aceite superado para generar alerta real en dashboard
                     'operational_status' => 'disponible',
                 ]
             );
+            // Aceite vencido con orden abierta: el vehículo queda en taller (como CreateWorkOrderAction)
+            WorkshopWorkOrder::firstOrCreate(
+                ['vehicle_id' => $vehiculoSedan->id, 'maintenance_type' => 'cambio_aceite', 'entry_date' => self::desplazar('2026-10-28 08:30:00')],
+                [
+                    'responsible_mechanic_id' => $mecanico?->id ?? 1,
+                    'supervisor_id' => $secretaria?->id ?? 1,
+                    'work_details' => 'Cambio de aceite de motor pendiente; aceite vencido según kilometraje.',
+                ]
+            );
+            $vehiculoSedan->update(['operational_status' => 'en_taller']);
 
             $station = ServiceStation::firstOrCreate(
                 ['commercial_name' => 'Estación de Servicio Primax Tarqui'],
