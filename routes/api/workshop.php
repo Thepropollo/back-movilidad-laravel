@@ -11,6 +11,7 @@ use App\Http\Controllers\Workshop\IssueLogListController;
 use App\Http\Controllers\Workshop\IssueLogStoreController;
 use App\Http\Controllers\Workshop\MechanicListController;
 use App\Http\Controllers\Workshop\MechanicWorkOrdersController;
+use App\Http\Controllers\Workshop\OilChangeDueListController;
 use App\Http\Controllers\Workshop\PendingRouteSheetsController;
 use App\Http\Controllers\Workshop\SupplyInventoryListController;
 use App\Http\Controllers\Workshop\SupplyInventoryManageController;
@@ -27,6 +28,7 @@ Route::middleware('permission:talleres.gestionar')->group(function () {
     Route::get('/inspecciones/pendientes', PendingRouteSheetsController::class);
     Route::get('/inspecciones/componentes', ChecklistComponentsController::class);
     Route::get('/novedades', IssueLogListController::class);
+    Route::get('/cambios-aceite-vencidos', OilChangeDueListController::class);
     Route::get('/ordenes-taller', MechanicWorkOrdersController::class);
     Route::post('/ordenes-taller', CreateWorkOrderController::class);
     Route::patch('/ordenes-taller/{id}/cerrar', CloseWorkOrderController::class);

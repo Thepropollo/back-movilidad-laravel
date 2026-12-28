@@ -27,8 +27,8 @@ class ReassignRouteSheetAction
 
             $nextVehicleId = $vehicleId ?? (int) $sheet->vehicle_id;
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($nextVehicleId);
+            $vehicle->ensureNotOilChangeOverdue();
             if ($vehicle->operational_status !== 'disponible'
-                || $vehicle->current_mileage >= $vehicle->next_oil_change_mileage
                 || WorkshopWorkOrder::query()->where('vehicle_id', $vehicle->id)->whereNull('exit_date')->exists()) {
                 throw ValidationException::withMessages(['vehicle_id' => ['El vehículo no está disponible para reasignación.']]);
             }
@@ -63,7 +63,7 @@ class ReassignRouteSheetAction
                 ->where(function ($query) use ($nextVehicleId, $driverId) {
                     $query->where('vehicle_id', $nextVehicleId)->orWhere('driver_id', $driverId);
                 })
-                ->whereIn('trip_status', ['programado', 'en_ruta', 'pendiente_feedback'])
+                ->whereIn('trip_status', ['programado', 'en_ruta'])
                 ->where(function ($query) {
                     $query->whereNull('driver_response')->orWhere('driver_response', '!=', 'rechazado');
                 })

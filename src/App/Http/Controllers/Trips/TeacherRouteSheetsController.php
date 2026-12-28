@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Trips;
 
 use App\Http\Controllers\Controller;
+use Domain\Compensations\Support\PaymentStatus;
 use Domain\Trips\Models\RouteSheet;
 use Illuminate\Http\Request;
 
@@ -15,19 +16,26 @@ class TeacherRouteSheetsController extends Controller
             return response()->json(['message' => 'No autenticado.'], 401);
         }
 
-        // Obtener hojas de ruta en estado 'pendiente_feedback'
-        // donde el docente solicitante es el usuario autenticado
-        // y el estado del pago no está aún verificado
+        // Hojas pendientes de liquidar: 'pendiente_feedback' con pago sin comprobar o en disputa, o
+        // 'finalizado' sin compensación (cierre administrativo sin evaluación, aún sin haberes).
         $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request', 'compensation'])
-            ->where('trip_status', 'pendiente_feedback')
             ->when(! $user->hasRole('secretaria'), fn ($q) => $q->whereHas('request', function ($query) use ($user) {
                 $query->where('requester_id', $user->id);
             }))
             ->where(function ($query) {
-                $query->whereDoesntHave('compensation')
-                    ->orWhereHas('compensation', function ($q) {
-                        $q->where('payment_status', 'pendiente_comprobante');
-                    });
+                $query->where(function ($q) {
+                    $q->where('trip_status', 'pendiente_feedback')
+                        ->where(function ($q) {
+                            $q->whereDoesntHave('compensation')
+                                ->orWhereHas('compensation', fn ($q) => $q->whereIn('payment_status', [
+                                    PaymentStatus::PENDIENTE_COMPROBANTE,
+                                    PaymentStatus::EN_DISPUTA,
+                                ]));
+                        });
+                })->orWhere(function ($q) {
+                    $q->where('trip_status', 'finalizado')
+                        ->whereDoesntHave('compensation');
+                });
             })
             ->get();
 

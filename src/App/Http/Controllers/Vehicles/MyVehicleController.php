@@ -9,6 +9,9 @@ use Illuminate\Http\Request;
 
 class MyVehicleController extends Controller
 {
+    /** Hasta finalizar la hoja el vehículo sigue asignado (incluye novedades en pendiente_feedback). */
+    private const ACTIVE_TRIP_STATUSES = ['programado', 'en_ruta', 'pendiente_feedback'];
+
     public function __invoke(Request $request)
     {
         $driver = Driver::where('user_id', $request->user()->id)->first();
@@ -18,7 +21,7 @@ class MyVehicleController extends Controller
 
         $active = RouteSheet::with('vehicle')
             ->where('driver_id', $driver->id)
-            ->whereIn('trip_status', ['programado', 'en_ruta'])
+            ->whereIn('trip_status', self::ACTIVE_TRIP_STATUSES)
             ->where('driver_response', 'aceptado')
             ->latest('id')
             ->first();
@@ -33,7 +36,7 @@ class MyVehicleController extends Controller
             'vehicle' => $vehicle,
             'route_sheet_id' => $active->id,
             'km_to_maintenance' => max(0, $vehicle->next_oil_change_mileage - $vehicle->current_mileage),
-            'maintenance_due' => $vehicle->current_mileage >= $vehicle->next_oil_change_mileage,
+            'maintenance_due' => $vehicle->isOilChangeOverdue(),
         ]);
     }
 }

@@ -59,6 +59,10 @@ class GenerateInstitutionalDocumentAction
             throw ValidationException::withMessages(['type' => ['Tipo de documento no soportado.']]);
         }
 
+        if ($type === 'orden_movilizacion') {
+            $this->requestOrFail($requestId)->ensureFundsDeclared();
+        }
+
         if ($existing = $this->existingUniqueDocument($type, $requestId)) {
             return $this->refreshUnsigned($existing);
         }
@@ -140,7 +144,7 @@ class GenerateInstitutionalDocumentAction
     }
 
     /**
-     * Regenera un .docx generado para que no muestre datos viejos.
+     * Regenera un .docx generado para que no muestre datos viejos. Solo se invoca al emitir de nuevo, nunca al descargar.
      */
     public function refreshUnsigned(GeneratedDocument $document): GeneratedDocument
     {
@@ -180,6 +184,27 @@ class GenerateInstitutionalDocumentAction
     }
 
     /**
+     * Datos obligatorios que la plantilla necesita, por tipo. Lista vacía = el documento puede emitirse.
+     *
+     * @param  array{from?: string, to?: string}  $filters
+     * @return list<string> etiquetas de los datos que faltan
+     */
+    public function missingRequirements(string $type, ?int $requestId, ?int $workOrderId, ?int $issueLogId, array $filters = []): array
+    {
+        return match ($type) {
+            'orden_movilizacion' => $this->missingOrden($this->requestOrFail($requestId)),
+            'hoja_ruta' => $this->missingHojaRuta($this->requestOrFail($requestId)),
+            'acta_entrega' => $this->missingActa($this->requestOrFail($requestId)),
+            'orden_taller' => $this->missingOrdenTaller($this->workOrderOrFail($workOrderId)),
+            'libro_novedades' => $this->missingLibro($this->issueOrFail($issueLogId)),
+            'provision_lubricantes' => $this->missingProvision($this->workOrderOrFail($workOrderId)),
+            'informe_mensual' => $this->missingInforme($filters),
+            'control_aceite' => $this->missingAceite(),
+            default => ['Tipo de documento'],
+        };
+    }
+
+    /**
      * @param  array{from?: string, to?: string}  $filters
      */
     private function buildPdf(
@@ -189,6 +214,12 @@ class GenerateInstitutionalDocumentAction
         ?int $issueLogId,
         array $filters
     ): string {
+        // Único punto de control: lo usan emitir y reconstruir.
+        $missing = $this->missingRequirements($type, $requestId, $workOrderId, $issueLogId, $filters);
+        if ($missing !== []) {
+            throw ValidationException::withMessages(['type' => ['Faltan datos para generar este documento: '.implode(', ', $missing).'.']]);
+        }
+
         return match ($type) {
             'orden_movilizacion' => $this->ordenDocx($this->requestOrFail($requestId)),
             'hoja_ruta' => $this->hojaRutaDocx($this->requestOrFail($requestId)),
@@ -201,6 +232,9 @@ class GenerateInstitutionalDocumentAction
             default => throw ValidationException::withMessages(['type' => ['Tipo no implementado.']]),
         };
     }
+
+    /** Etiqueta del dato faltante cuando el informe mensual no trae período. */
+    private const PERIODO_INFORME = 'Período del informe (desde y hasta)';
 
     /** Texto visible cuando un dato requerido del documento aún no está cargado. */
     public const PENDING_DATA = 'Pendiente de datos';
@@ -241,25 +275,9 @@ class GenerateInstitutionalDocumentAction
         $vehicle = $request->routeSheet?->vehicle;
         $secretaria = $request->secretariaApprover;
         // Quien aprobó sale siempre; la celda nunca conserva el ejemplo de la plantilla.
-        $approvers = $this->approvers($request);
-        $approver = $request->mobilization_type === 'externa'
-            ? ($approvers['Aprobado por la Gerencia Administrativa'] ?? null)
-            : ($approvers['Autorizado por Secretaría'] ?? null);
+        $approver = $this->firmanteOrden($request);
         $autoridad = $approver ? trim($this->personName($approver).($approver->job_title ? ', '.$approver->job_title : '')) : null;
         $requester = $request->requester;
-        $this->assertRequired([
-            'Solicitud: origen' => $request->origin,
-            'Solicitud: destino' => $request->destination,
-            'Solicitud: fecha de salida' => $request->departure_date,
-            'Solicitud: fecha de retorno' => $request->return_date,
-            'Solicitud: motivo' => $request->travel_reason,
-            'Solicitud: cargo del solicitante' => $requester?->job_title,
-            'Hoja de ruta: chofer' => $this->personName($driverUser),
-            'Chofer: cédula' => $driverUser?->national_id,
-            'Chofer: tipo de licencia' => $license?->license_type,
-            'Vehículo: placa' => $vehicle?->plate,
-            'Vehículo: matrícula' => $vehicle?->registration_number,
-        ]);
 
         $template->setRight('No.', str_pad((string) $request->id, 3, '0', STR_PAD_LEFT));
         $template->setRight('Ciudad', $request->origin);
@@ -331,16 +349,171 @@ class GenerateInstitutionalDocumentAction
     }
 
     /**
-     * No emite el documento si falta un dato obligatorio (evita rellenar con PENDING_DATA).
-     *
      * @param  array<string, mixed>  $required  ['Etiqueta' => valor]
+     * @return list<string> etiquetas cuyo valor es nulo o vacío
      */
-    private function assertRequired(array $required): void
+    private function missingOf(array $required): array
     {
-        $missing = array_keys(array_filter($required, fn ($value) => $value === null || (is_string($value) && trim($value) === '')));
-        if ($missing !== []) {
-            throw ValidationException::withMessages(['request_id' => ['Faltan datos para generar este documento: '.implode(', ', $missing).'.']]);
+        return array_keys(array_filter($required, fn ($value) => $value === null || (is_string($value) && trim($value) === '')));
+    }
+
+    /** Firmante de la orden: Secretaría en interna, Gerencia en externa. */
+    private function firmanteOrden(MobilizationRequest $request): ?User
+    {
+        $approvers = $this->approvers($request);
+
+        return $request->mobilization_type === 'externa'
+            ? ($approvers['Aprobado por la Gerencia Administrativa'] ?? null)
+            : ($approvers['Autorizado por Secretaría'] ?? null);
+    }
+
+    /** @return list<string> */
+    private function missingOrden(MobilizationRequest $request): array
+    {
+        $request->loadMissing(['requester', 'secretariaApprover', 'managementApprover', 'routeSheet.vehicle', 'routeSheet.driver.user', 'routeSheet.driver.licenses']);
+        $driverUser = $request->routeSheet?->driver?->user;
+        $license = $request->routeSheet?->driver?->licenses?->first();
+        $vehicle = $request->routeSheet?->vehicle;
+
+        return $this->missingOf([
+            'Solicitud: origen' => $request->origin,
+            'Solicitud: destino' => $request->destination,
+            'Solicitud: fecha de salida' => $request->departure_date,
+            'Solicitud: fecha de retorno' => $request->return_date,
+            'Solicitud: motivo' => $request->travel_reason,
+            'Solicitud: cargo del solicitante' => $request->requester?->job_title,
+            'Hoja de ruta: chofer' => $this->personName($driverUser),
+            'Chofer: cédula' => $driverUser?->national_id,
+            'Chofer: tipo de licencia' => $license?->license_type,
+            'Vehículo: placa' => $vehicle?->plate,
+            'Vehículo: matrícula' => $vehicle?->registration_number,
+            'Solicitud: número de comunicación' => $request->communication_number,
+            'Firmante de la autorización' => $this->firmanteOrden($request),
+        ]);
+    }
+
+    /** @return list<string> */
+    private function missingHojaRuta(MobilizationRequest $request): array
+    {
+        $request->loadMissing(['requester', 'routeSheet.vehicle', 'routeSheet.driver.user']);
+        $sheet = $request->routeSheet;
+        if (! $sheet) {
+            return ['Hoja de ruta asignada'];
         }
+
+        return $this->missingOf([
+            'Vehículo: placa' => $sheet->vehicle?->plate,
+            'Chofer' => $this->personName($sheet->driver?->user),
+            'Destino' => $request->destination,
+            'Fecha de salida' => $request->departure_date,
+            'Fecha de retorno' => $request->return_date,
+            'Hora de salida' => $request->departure_time,
+            'Hora de llegada' => $request->return_time,
+            'Kilometraje inicial' => $sheet->initial_mileage,
+            'Comisionado: nombre' => $this->personName($request->requester),
+            'Carrera' => $request->academic_program,
+            'Número de servidores públicos' => $request->public_servants_count,
+        ]);
+    }
+
+    /** @return list<string> */
+    private function missingActa(MobilizationRequest $request): array
+    {
+        $request->loadMissing(['routeSheet.vehicle', 'routeSheet.driver.user', 'routeSheet.deliveryActs']);
+        $sheet = $request->routeSheet;
+        if (! $sheet) {
+            return ['Hoja de ruta asignada'];
+        }
+        $salida = $sheet->deliveryActs->firstWhere('registration_type', 'salida');
+        $llegada = $sheet->deliveryActs->firstWhere('registration_type', 'llegada');
+
+        return $this->missingOf([
+            'Acta de salida' => $salida,
+            'Acta de llegada' => $llegada,
+            'Chofer' => $this->personName($sheet->driver?->user),
+            'Vehículo: placa' => $sheet->vehicle?->plate,
+            'Vehículo: matrícula' => $sheet->vehicle?->registration_number,
+            'Fecha de salida' => $request->departure_date,
+            'Fecha de llegada' => $request->return_date,
+            'Kilometraje de salida' => $salida?->checkpoint_mileage,
+            'Kilometraje de llegada' => $llegada?->checkpoint_mileage,
+            'Combustible de salida' => $salida?->fuel_level,
+            'Combustible de llegada' => $llegada?->fuel_level,
+        ]);
+    }
+
+    /** @return list<string> */
+    private function missingOrdenTaller(WorkshopWorkOrder $order): array
+    {
+        $order->loadMissing(['vehicle', 'responsibleMechanic']);
+
+        return $this->missingOf([
+            'Fecha de ingreso' => $order->entry_date,
+            'Mecánico responsable' => $this->personName($order->responsibleMechanic),
+            'Vehículo: placa' => $order->vehicle?->plate,
+            'Vehículo: marca y modelo' => trim($order->vehicle?->brand.' '.$order->vehicle?->model),
+            'Trabajo realizado' => $order->work_details,
+        ]);
+    }
+
+    /** @return list<string> */
+    private function missingLibro(IssueLog $issue): array
+    {
+        $issue->loadMissing(['vehicle']);
+        $vehicle = $issue->vehicle;
+
+        return $this->missingOf([
+            'Fecha de avería' => $issue->breakdown_date,
+            'Descripción de la novedad' => $issue->description,
+            'Vehículo: placa' => $vehicle?->plate,
+            'Vehículo: marca y modelo' => trim($vehicle?->brand.' '.$vehicle?->model),
+            'Vehículo: kilometraje' => $vehicle?->current_mileage,
+        ]);
+    }
+
+    /** @return list<string> */
+    private function missingProvision(WorkshopWorkOrder $order): array
+    {
+        $order->loadMissing(['vehicle', 'supplyProvisions']);
+        $vehicle = $order->vehicle;
+
+        return $this->missingOf([
+            'Fecha de salida o ingreso' => $order->exit_date ?? $order->entry_date,
+            'Vehículo: placa' => $vehicle?->plate,
+            'Vehículo: marca y modelo' => trim($vehicle?->brand.' '.$vehicle?->model),
+            'Vehículo: kilometraje' => $vehicle?->current_mileage,
+            'Insumos descontados' => $order->supplyProvisions->count() ?: null,
+        ]);
+    }
+
+    /**
+     * El informe exige período completo y que haya viajes en él.
+     *
+     * @param  array{from?: string, to?: string}  $filters
+     * @return list<string>
+     */
+    private function missingInforme(array $filters): array
+    {
+        if (empty($filters['from']) || empty($filters['to'])) {
+            return [self::PERIODO_INFORME];
+        }
+
+        return $this->informeQuery($filters)->doesntExist() ? ['Viajes registrados en el período'] : [];
+    }
+
+    /** @return list<string> */
+    private function missingAceite(): array
+    {
+        $vehicles = Vehicle::query()->orderBy('plate')->get();
+        if ($vehicles->isEmpty()) {
+            return ['Vehículos registrados'];
+        }
+
+        return $vehicles
+            ->filter(fn (Vehicle $vehicle) => $vehicle->current_mileage === null || $vehicle->next_oil_change_mileage === null)
+            ->map(fn (Vehicle $vehicle) => 'Vehículo '.$vehicle->plate.': kilometraje y próximo cambio de aceite')
+            ->values()
+            ->all();
     }
 
     private const HOJA_ACTIVITY_LABELS = [
@@ -370,17 +543,6 @@ class GenerateInstitutionalDocumentAction
         $vehicle = $sheet->vehicle;
         $driver = $sheet->driver?->user;
         $requester = $request->requester;
-        $this->assertRequired([
-            'Vehículo: placa' => $vehicle?->plate,
-            'Chofer' => $this->personName($driver),
-            'Destino' => $request->destination,
-            'Fecha de salida' => $request->departure_date,
-            'Fecha de retorno' => $request->return_date,
-            'Hora de salida' => $request->departure_time,
-            'Hora de llegada' => $request->return_time,
-            'Kilometraje inicial' => $sheet->initial_mileage,
-            'Comisionado: nombre' => $this->personName($requester),
-        ]);
 
         $template->setInline('VEHÍCULO UTILIZADO', trim(($vehicle?->brand.' '.$vehicle?->model) ?: ''));
         $template->setInline('PLACA', $vehicle?->plate);
@@ -607,14 +769,8 @@ class GenerateInstitutionalDocumentAction
      */
     public function informeMensual(array $filters = []): string
     {
-        $query = RouteSheet::with(['request.secretariaApprover', 'request.managementApprover', 'request.requester', 'vehicle', 'driver.user', 'fuelOrders']);
-        if (! empty($filters['from'])) {
-            $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '>=', $filters['from']));
-        }
-        if (! empty($filters['to'])) {
-            $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '<=', $filters['to']));
-        }
-        $sheets = $query->orderByDesc('id')->limit(300)->get();
+        // Sin límite: un período con más viajes debe salir completo, no truncado en silencio.
+        $sheets = $this->informeQuery($filters)->orderByDesc('id')->get();
 
         $template = SpreadsheetTemplate::fromFile(self::TEMPLATE_DIR.'PAM-04-F-007-informe-mensual.xlsx');
         $drivers = $sheets->map(fn ($s) => $this->personName($s->driver?->user))->filter()->unique()->values();
@@ -674,13 +830,29 @@ class GenerateInstitutionalDocumentAction
         }
         foreach ($vehicles as $vehicle) {
             $ws = $template->newPage((string) $vehicle->plate);
-            $status = $vehicle->current_mileage >= $vehicle->next_oil_change_mileage ? 'VENCIDO' : 'OK';
+            $status = $vehicle->isOilChangeOverdue() ? 'VENCIDO' : 'OK';
             $ws->setCellValue('A6', trim($vehicle->brand.' '.$vehicle->model.' · '.$vehicle->plate).' · Estado: '.$status);
             $ws->setCellValue('E8', $vehicle->current_mileage);
             $ws->setCellValue('F8', $vehicle->next_oil_change_mileage);
         }
 
         return $template->toBinary();
+    }
+
+    /**
+     * @param  array{from?: string, to?: string}  $filters
+     */
+    private function informeQuery(array $filters): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = RouteSheet::with(['request.secretariaApprover', 'request.managementApprover', 'request.requester', 'vehicle', 'driver.user', 'fuelOrders']);
+        if (! empty($filters['from'])) {
+            $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '>=', $filters['from']));
+        }
+        if (! empty($filters['to'])) {
+            $query->whereHas('request', fn ($q) => $q->whereDate('departure_date', '<=', $filters['to']));
+        }
+
+        return $query;
     }
 
     private function periodText(?string $from, ?string $to): string

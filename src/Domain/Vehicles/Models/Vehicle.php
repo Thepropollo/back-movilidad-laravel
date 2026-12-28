@@ -4,11 +4,13 @@ namespace Domain\Vehicles\Models;
 
 use Domain\Trips\Models\RouteSheet;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 #[Fillable([
     'plate',
@@ -29,6 +31,39 @@ class Vehicle extends Model
     use HasFactory;
 
     protected $table = 'vehicles';
+
+    /** Kilómetros entre cambios de aceite preventivos. */
+    public const OIL_CHANGE_INTERVAL_KM = 5000;
+
+    /**
+     * Fuente única de la regla de aceite vencido. Sin kilometraje dado, usa el actual.
+     */
+    public function isOilChangeOverdue(?int $atMileage = null): bool
+    {
+        $mileage = $atMileage ?? $this->current_mileage;
+
+        return $mileage !== null
+            && $this->next_oil_change_mileage !== null
+            && $mileage >= $this->next_oil_change_mileage;
+    }
+
+    /**
+     * Misma regla de isOilChangeOverdue() para consultas SQL.
+     */
+    public function scopeOilChangeOverdue(Builder $query): void
+    {
+        $query->whereColumn('current_mileage', '>=', 'next_oil_change_mileage');
+    }
+
+    /**
+     * Bloqueo duro: sin cambio de aceite preventivo no se asigna a viajes.
+     */
+    public function ensureNotOilChangeOverdue(): void
+    {
+        if ($this->isOilChangeOverdue()) {
+            throw new ConflictHttpException('Unidad bloqueada: requiere cambio de aceite preventivo.');
+        }
+    }
 
     /**
      * Obtener los documentos legales del vehículo.

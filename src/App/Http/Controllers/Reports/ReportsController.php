@@ -153,7 +153,7 @@ class ReportsController extends Controller
                 'km_actual' => $v->current_mileage,
                 'proximo_aceite' => $v->next_oil_change_mileage,
                 'estado' => $v->operational_status,
-                'mantenimiento_vencido' => $v->current_mileage >= $v->next_oil_change_mileage ? 'si' : 'no',
+                'mantenimiento_vencido' => $v->isOilChangeOverdue() ? 'si' : 'no',
             ];
         });
 
@@ -252,7 +252,7 @@ class ReportsController extends Controller
                 'km_actual' => $v->current_mileage,
                 'proximo_cambio' => $v->next_oil_change_mileage,
                 'restante' => $v->next_oil_change_mileage - $v->current_mileage,
-                'estado' => $v->current_mileage >= $v->next_oil_change_mileage ? 'vencido' : 'ok',
+                'estado' => $v->isOilChangeOverdue() ? 'vencido' : 'ok',
             ];
         });
 

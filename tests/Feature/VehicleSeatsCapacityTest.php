@@ -8,11 +8,12 @@ use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\AsignaHojaRuta;
+use Tests\Concerns\VehiculoLibre;
 use Tests\TestCase;
 
 class VehicleSeatsCapacityTest extends TestCase
 {
-    use AsignaHojaRuta, RefreshDatabase;
+    use AsignaHojaRuta, RefreshDatabase, VehiculoLibre;
 
     protected function setUp(): void
     {
@@ -22,7 +23,7 @@ class VehicleSeatsCapacityTest extends TestCase
 
     public function test_vehicle_with_too_few_seats_is_rejected_with_422(): void
     {
-        $vehicle = Vehicle::where('operational_status', 'disponible')->orderBy('id')->firstOrFail(); // unordered first() picked a vehicle in the workshop at random
+        $vehicle = Vehicle::findOrFail($this->vehiculoLibreId());
         $vehicle->update(['seats' => 5]);
 
         $this->assignSheet($vehicle, occupants: 8)
@@ -32,7 +33,7 @@ class VehicleSeatsCapacityTest extends TestCase
 
     public function test_vehicle_with_enough_seats_is_assigned(): void
     {
-        $vehicle = Vehicle::where('operational_status', 'disponible')->orderBy('id')->firstOrFail(); // unordered first() picked a vehicle in the workshop at random
+        $vehicle = Vehicle::findOrFail($this->vehiculoLibreId());
         $vehicle->update(['seats' => 8]);
 
         $this->assignSheet($vehicle, occupants: 8)->assertCreated();
@@ -40,7 +41,7 @@ class VehicleSeatsCapacityTest extends TestCase
 
     public function test_vehicle_without_registered_seats_does_not_block(): void
     {
-        $vehicle = Vehicle::where('operational_status', 'disponible')->orderBy('id')->firstOrFail(); // unordered first() picked a vehicle in the workshop at random
+        $vehicle = Vehicle::findOrFail($this->vehiculoLibreId());
         $vehicle->update(['seats' => null]);
 
         $this->assignSheet($vehicle, occupants: 32)->assertCreated();
@@ -64,6 +65,8 @@ class VehicleSeatsCapacityTest extends TestCase
             'estimated_days' => 1,
             'projected_cost' => 0,
             'status' => 'autorizada_secretaria',
+            'secretaria_approver_id' => $secretariat->id,
+            'fund_declaration_accepted_at' => now(),
         ]);
 
         return $this->actingAs($secretariat)->postJson('/api/hojas-ruta', [

@@ -59,7 +59,10 @@ class DashboardMetricsController extends Controller
     {
         $pendingAuth = MobilizationRequest::where('status', 'pendiente_secretaria')->count();
         $pendingGerencia = MobilizationRequest::where('status', 'pendiente_gerencia')->where('mobilization_type', 'externa')->count();
-        $pendingAssign = MobilizationRequest::whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia'])
+        // Mismo criterio que la pantalla de asignar (TransportPanelPage).
+        $pendingAssign = MobilizationRequest::where(fn ($q) => $q
+                ->where(fn ($i) => $i->where('mobilization_type', 'interna')->whereIn('status', ['autorizada_secretaria', 'pendiente']))
+                ->orWhere(fn ($e) => $e->where('mobilization_type', 'externa')->where('status', 'aprobado_gerencia')))
             ->whereDoesntHave('routeSheet')
             ->count();
         $rejectedDrivers = RouteSheet::where('driver_response', 'rechazado')->count();
@@ -271,7 +274,7 @@ class DashboardMetricsController extends Controller
     {
         $pendingActs = RouteSheet::whereDoesntHave('deliveryActs')->whereIn('trip_status', ['programado', 'en_ruta'])->count();
         $openOrders = WorkshopWorkOrder::whereNull('exit_date')->count();
-        $oilDue = Vehicle::whereColumn('current_mileage', '>=', 'next_oil_change_mileage')->count();
+        $oilDue = Vehicle::oilChangeOverdue()->count();
         $issues = IssueLog::count();
 
         return [
@@ -411,7 +414,7 @@ class DashboardMetricsController extends Controller
      */
     private function fleetAlertCount(): int
     {
-        $oilVehicles = Vehicle::whereColumn('current_mileage', '>=', 'next_oil_change_mileage')->pluck('id');
+        $oilVehicles = Vehicle::oilChangeOverdue()->pluck('id');
         $orderVehicles = WorkshopWorkOrder::whereNull('exit_date')->pluck('vehicle_id');
         $openIssues = IssueLog::whereNot('status', 'solventado');
         $issueVehicles = (clone $openIssues)->whereNotNull('vehicle_id')->pluck('vehicle_id');

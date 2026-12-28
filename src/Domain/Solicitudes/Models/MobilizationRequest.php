@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 #[Fillable([
     'requester_id',
@@ -37,6 +38,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'activity_type',
     'academic_program',
     'public_servants_count',
+    'fund_declaration_accepted_at',
+    'fund_declaration_user_id',
+    'fund_declaration_amount',
 ])]
 class MobilizationRequest extends Model
 {
@@ -70,6 +74,11 @@ class MobilizationRequest extends Model
         return $this->belongsTo(User::class, 'management_approver_id');
     }
 
+    public function fundDeclarationUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'fund_declaration_user_id');
+    }
+
     public function secretariaApprover(): BelongsTo
     {
         return $this->belongsTo(User::class, 'secretaria_approver_id');
@@ -88,5 +97,15 @@ class MobilizationRequest extends Model
     public function statusHistories(): HasMany
     {
         return $this->hasMany(RequestStatusHistory::class, 'request_id')->orderBy('id');
+    }
+
+    /**
+     * Regla de constancia de fondos: sin declaración aceptada no hay hoja de ruta ni orden de movilización.
+     */
+    public function ensureFundsDeclared(): void
+    {
+        if ($this->fund_declaration_accepted_at === null) {
+            throw new ConflictHttpException('Falta la declaración de fondos de la solicitud. No se puede asignar ni emitir la orden.');
+        }
     }
 }

@@ -11,6 +11,7 @@ use Domain\Documents\Support\OfficeConverter;
 use Domain\Solicitudes\Support\RequestWorkflow;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
+use Domain\Workshop\Support\WorkOrderVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -19,6 +20,12 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class InstitutionalDocumentController extends Controller
 {
+    /** Período del informe mensual: obligatorio para emitirlo, así no se mezclan viajes de fechas distintas. */
+    private const PERIODO_RULES = [
+        'from' => 'nullable|date_format:Y-m-d',
+        'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+    ];
+
     public function __construct(
         protected GenerateInstitutionalDocumentAction $generateAction
     ) {}
@@ -85,12 +92,12 @@ class InstitutionalDocumentController extends Controller
 
     public function generate(Request $request)
     {
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'type' => 'required|string|in:'.implode(',', array_keys(GeneratedDocument::CATALOG)),
             'request_id' => 'nullable|integer|exists:mobilization_requests,id',
             'work_order_id' => 'nullable|integer|exists:workshop_work_orders,id',
             'issue_log_id' => 'nullable|integer|exists:issue_logs,id',
-        ]);
+        ], self::PERIODO_RULES));
 
         $user = $request->user();
         $this->assertCanGenerate($user, $data['type'], $data['request_id'] ?? null, $data['work_order_id'] ?? null, $data['issue_log_id'] ?? null);
@@ -102,8 +109,8 @@ class InstitutionalDocumentController extends Controller
             workOrderId: isset($data['work_order_id']) ? (int) $data['work_order_id'] : null,
             issueLogId: isset($data['issue_log_id']) ? (int) $data['issue_log_id'] : null,
             filters: [
-                'from' => $request->input('from'),
-                'to' => $request->input('to'),
+                'from' => $data['from'] ?? null,
+                'to' => $data['to'] ?? null,
             ],
         );
 
@@ -113,11 +120,40 @@ class InstitutionalDocumentController extends Controller
         ], 201);
     }
 
+    /**
+     * Datos que faltan para emitir el formato con esos vínculos. La interfaz usa esto para bloquear "Generar".
+     */
+    public function requisitos(Request $request)
+    {
+        $data = $request->validate(array_merge([
+            'type' => 'required|string|in:'.implode(',', array_keys(GeneratedDocument::CATALOG)),
+            'request_id' => 'nullable|integer|exists:mobilization_requests,id',
+            'work_order_id' => 'nullable|integer|exists:workshop_work_orders,id',
+            'issue_log_id' => 'nullable|integer|exists:issue_logs,id',
+        ], self::PERIODO_RULES));
+
+        $user = $request->user();
+        $requestId = isset($data['request_id']) ? (int) $data['request_id'] : null;
+        $workOrderId = isset($data['work_order_id']) ? (int) $data['work_order_id'] : null;
+        $issueLogId = isset($data['issue_log_id']) ? (int) $data['issue_log_id'] : null;
+        $this->assertCanGenerate($user, $data['type'], $requestId, $workOrderId, $issueLogId);
+
+        $missing = $this->generateAction->missingRequirements(
+            $data['type'],
+            $requestId,
+            $workOrderId,
+            $issueLogId,
+            ['from' => $data['from'] ?? null, 'to' => $data['to'] ?? null],
+        );
+
+        return response()->json(['can_generate' => $missing === [], 'missing' => $missing]);
+    }
+
+    /** Sirve el archivo guardado al generarse: no lo regenera, así el hash no cambia entre descargas. */
     public function download(Request $request, int $id): Response
     {
         $document = GeneratedDocument::findOrFail($id);
         $this->assertCanDownload($request->user(), $document);
-        $document = $this->generateAction->refreshUnsigned($document);
 
         if (! Storage::disk()->exists($document->file_path)) {
             abort(404, 'Archivo no encontrado.');
@@ -142,7 +178,6 @@ class InstitutionalDocumentController extends Controller
     {
         $document = GeneratedDocument::findOrFail($id);
         $this->assertCanDownload($request->user(), $document);
-        $document = $this->generateAction->refreshUnsigned($document);
 
         if (! Storage::disk()->exists($document->file_path)) {
             abort(404, 'Archivo no encontrado.');
@@ -212,7 +247,7 @@ class InstitutionalDocumentController extends Controller
             }
         }
 
-        if ($workOrderId && $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
+        if ($workOrderId && WorkOrderVisibility::restrictsToAssigned($user)) {
             $workOrder = WorkshopWorkOrder::findOrFail($workOrderId);
             if ((int) $workOrder->responsible_mechanic_id !== (int) $user->id) {
                 throw ValidationException::withMessages(['work_order_id' => ['La orden no está asignada a este mecánico.']]);
@@ -226,7 +261,7 @@ class InstitutionalDocumentController extends Controller
             }
         }
 
-        if ($issueLogId && $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar')) {
+        if ($issueLogId && WorkOrderVisibility::restrictsToAssigned($user)) {
             $assigned = WorkshopWorkOrder::query()
                 ->where('issue_log_id', $issueLogId)
                 ->where('responsible_mechanic_id', $user->id)

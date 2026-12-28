@@ -9,11 +9,12 @@ use Domain\Workshop\Models\IssueLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\AsignaHojaRuta;
+use Tests\Concerns\VehiculoLibre;
 use Tests\TestCase;
 
 class DemoAccountsAndWorkflowTest extends TestCase
 {
-    use AsignaHojaRuta, RefreshDatabase;
+    use AsignaHojaRuta, RefreshDatabase, VehiculoLibre;
 
     /**
      * @var array<string, list<string>>
@@ -85,7 +86,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
             ->assertJsonPath('request.status', 'autorizada_secretaria');
 
 
-        $vehicleId = Vehicle::where('plate', 'MBA-2468')->value('id');
+        $vehicleId = $this->vehiculoLibreId();
         $driverId = Driver::where('user_id', User::where('email', 'conductor1@uleam.edu.ec')->value('id'))->value('id');
 
         $sheet = $this->postJson('/api/hojas-ruta', [
@@ -189,7 +190,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
         $this->assertNotNull($blocked);
         $this->assertFalse($blocked['is_selectable']);
 
-        $vehicleId = Vehicle::where('plate', 'MBA-2468')->value('id');
+        $vehicleId = $this->vehiculoLibreId();
         $sheet = $this->postJson('/api/hojas-ruta', [
             'request_id' => $requestId,
             'vehicle_id' => $vehicleId,
@@ -242,7 +243,7 @@ class DemoAccountsAndWorkflowTest extends TestCase
     public function test_mecanico_puede_abrir_orden_de_taller(): void
     {
         $mechanic = $this->actingAsEmail('mecanico@uleam.edu.ec');
-        $vehicleId = Vehicle::where('plate', 'MBA-9012')->value('id');
+        $vehicleId = $this->vehiculoLibreId();
 
         $this->getJson('/api/inspecciones/pendientes')->assertOk();
         $this->getJson('/api/insumos')->assertOk();

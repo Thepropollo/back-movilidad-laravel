@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Vehicles;
 use App\Http\Controllers\Controller;
 use App\Rules\EcuadorianNationalId;
 use Carbon\Carbon;
+use Domain\Fuel\Enums\FuelType;
 use Domain\Auth\Actions\CreateDriverAction;
 use Domain\Auth\Models\Driver;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
@@ -92,14 +94,14 @@ class FleetManageController extends Controller
             'model' => 'required|string|max:50',
             'year' => 'required|integer|min:1990',
             'color' => 'nullable|string|max:40',
-            'fuel_type' => 'required|string|max:30',
+            'fuel_type' => ['required', Rule::enum(FuelType::class)],
             'current_mileage' => 'required|integer|min:0',
             'next_oil_change_mileage' => 'required|integer|min:0',
             'operational_status' => 'nullable|in:disponible,en_viaje,en_taller,inactivo',
             'registration_number' => 'required|string|max:40',
             'seats' => 'required|integer|min:1|max:99',
             'consumption_category_id' => 'nullable|integer|exists:consumption_categories,id',
-        ]);
+        ], $this->fuelTypeMessages());
 
         $vehicle = Vehicle::create([
             ...$data,
@@ -122,14 +124,14 @@ class FleetManageController extends Controller
             'model' => 'sometimes|string|max:50',
             'year' => 'sometimes|integer|min:1990',
             'color' => 'sometimes|string|max:40',
-            'fuel_type' => 'sometimes|string|max:30',
+            'fuel_type' => ['sometimes', Rule::enum(FuelType::class)],
             'current_mileage' => 'sometimes|integer|min:0',
             'next_oil_change_mileage' => 'sometimes|integer|min:0',
             'operational_status' => 'sometimes|in:disponible,en_viaje,en_taller,inactivo',
             'registration_number' => 'sometimes|required|string|max:40',
             'seats' => 'sometimes|required|integer|min:1|max:99',
             'consumption_category_id' => 'sometimes|nullable|integer|exists:consumption_categories,id',
-        ]);
+        ], $this->fuelTypeMessages());
 
         $vehicle->update($data);
 
@@ -194,5 +196,13 @@ class FleetManageController extends Controller
             'message' => 'Documentación del vehículo actualizada.',
             'vehicle' => $vehicle->load('legalDocuments'),
         ]);
+    }
+
+    /** @return array<string, string> */
+    private function fuelTypeMessages(): array
+    {
+        return [
+            'fuel_type.enum' => 'Tipo de combustible no válido. Valores permitidos: '.implode(', ', FuelType::values()).'.',
+        ];
     }
 }
