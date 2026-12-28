@@ -16,6 +16,7 @@ class SolicitudFlujoController extends Controller
             'requester.role',
             'secretariaApprover',
             'managementApprover',
+            'fundDeclarationUser',
             'routeSheet.vehicle',
             'routeSheet.driver.user',
             'statusHistories.user',

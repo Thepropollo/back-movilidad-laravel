@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workshop;
 use App\Http\Controllers\Controller;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
+use Domain\Workshop\Support\WorkOrderVisibility;
 use Illuminate\Http\Request;
 
 class IssueLogListController extends Controller
@@ -23,15 +24,13 @@ class IssueLogListController extends Controller
             ->get();
 
         // Obtener órdenes de trabajo activas
-        $workOrders = WorkshopWorkOrder::with(['vehicle', 'issueLog', 'responsibleMechanic', 'supervisor'])
-            ->whereNull('exit_date')
-            // El mecánico solo ve sus órdenes; Secretaría (que gestiona hojas de ruta) ve todas.
-            ->when(
-                $user->hasPermission('talleres.gestionar') && ! $user->hasPermission('hojas_ruta.gestionar'),
-                fn ($query) => $query->where('responsible_mechanic_id', $user->id)
-            )
-            ->orderBy('id', 'desc')
-            ->get();
+        // El mecánico solo ve sus órdenes; Secretaría (que gestiona hojas de ruta) ve todas.
+        $workOrders = WorkOrderVisibility::scopeFor(
+            WorkshopWorkOrder::with(['vehicle', 'issueLog', 'responsibleMechanic', 'supervisor'])
+                ->whereNull('exit_date')
+                ->orderBy('id', 'desc'),
+            $user
+        )->get();
 
         return response()->json([
             'issues' => $issues,

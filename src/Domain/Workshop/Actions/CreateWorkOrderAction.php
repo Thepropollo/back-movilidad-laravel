@@ -18,11 +18,14 @@ class CreateWorkOrderAction
         int $mechanicId,
         int $supervisorId,
         string $maintenanceType,
-        string $workDetails
+        string $workDetails,
+        ?int $pendingRouteSheetId = null
     ): WorkshopWorkOrder {
-        return DB::transaction(function () use ($issueLogId, $vehicleId, $mechanicId, $supervisorId, $maintenanceType, $workDetails) {
+        // $pendingRouteSheetId: hoja que el acta de inspección está despachando/recibiendo en la misma transacción.
+        // Su propia reserva (en_viaje y trip_status) no debe bloquear la orden.
+        return DB::transaction(function () use ($issueLogId, $vehicleId, $mechanicId, $supervisorId, $maintenanceType, $workDetails, $pendingRouteSheetId) {
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
-            if ($vehicle->operational_status === 'en_viaje') {
+            if ($vehicle->operational_status === 'en_viaje' && $pendingRouteSheetId === null) {
                 throw ValidationException::withMessages([
                     'vehicle_id' => ['No se puede abrir mantenimiento mientras el vehículo está en viaje.'],
                 ]);
@@ -55,9 +58,10 @@ class CreateWorkOrderAction
 
             $activeAssignments = RouteSheet::query()
                 ->where('vehicle_id', $vehicle->id)
-                ->whereIn('trip_status', ['programado', 'en_ruta', 'pendiente_feedback'])
+                ->whereIn('trip_status', ['programado', 'en_ruta'])
                 ->where('driver_response', '!=', 'rechazado')
-                ->when($failedPreTripAssignment, fn ($query) => $query->where('id', '!=', $issue->route_sheet_id));
+                ->when($failedPreTripAssignment, fn ($query) => $query->where('id', '!=', $issue->route_sheet_id))
+                ->when($pendingRouteSheetId !== null, fn ($query) => $query->where('id', '!=', $pendingRouteSheetId));
             $activeAssignment = $activeAssignments->exists();
             if ($activeAssignment) {
                 throw ValidationException::withMessages([

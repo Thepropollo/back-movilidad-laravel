@@ -16,6 +16,9 @@ class ParticipantController extends Controller
     /** Once the trip has left or the request is closed, the passenger list is final. */
     private const CLOSED_STATUSES = ['en_ruta', 'finalizada', 'rechazada', 'cancelada'];
 
+    /** Hoja de ruta ya en camino o cerrada: la solicitud puede seguir 'aprobada' en ese caso. */
+    private const DEPARTED_TRIP_STATUSES = ['en_ruta', 'pendiente_feedback', 'finalizado'];
+
     public function index(Request $request, int $id)
     {
         $user = $request->user();
@@ -94,6 +97,16 @@ class ParticipantController extends Controller
             ]
         );
 
+        // Reinvitar a quien había rechazado: la invitación vuelve a estar pendiente de su respuesta.
+        if (! $row->wasRecentlyCreated && $row->invitation_status === 'rechazado') {
+            $row->update([
+                'invitation_status' => 'invitado',
+                'reject_reason' => null,
+                'responded_at' => null,
+                'attended' => false,
+            ]);
+        }
+
         return response()->json([
             'message' => 'Participante invitado.',
             'participant' => $this->presentParticipant($row->load('user')),
@@ -123,6 +136,7 @@ class ParticipantController extends Controller
                     'origin' => $mobilization->origin,
                     'destination' => $mobilization->destination,
                     'departure_date' => $mobilization->departure_date?->toDateString(),
+                    'departure_time' => $mobilization->departure_time,
                     'return_date' => $mobilization->return_date?->toDateString(),
                     'requester' => $mobilization->requester ? [
                         'first_name' => $mobilization->requester->first_name,
@@ -151,7 +165,7 @@ class ParticipantController extends Controller
 
     public function respond(Request $request, int $id)
     {
-        $row = PassengerManifest::with('request')->findOrFail($id);
+        $row = PassengerManifest::with('request.routeSheet')->findOrFail($id);
         if ($row->user_id !== $request->user()->id) {
             return response()->json(['message' => 'Acceso denegado.'], 403);
         }
@@ -162,8 +176,8 @@ class ParticipantController extends Controller
 
         $request->validate(['action' => 'sometimes|in:accept,reject']);
         $action = $request->input('action', 'accept');
-        if ($action === 'accept' && in_array($row->request?->status, self::CLOSED_STATUSES, true)) {
-            return response()->json(['message' => 'El viaje ya salió o fue cerrado; ya no se puede aceptar.'], 422);
+        if ($this->tripHasLeft($row)) {
+            return response()->json(['message' => 'El viaje ya salió o fue cerrado; ya no se puede responder la invitación.'], 409);
         }
         if ($action === 'reject') {
             $request->validate(['reason' => 'required|string|max:500']);
@@ -177,7 +191,8 @@ class ParticipantController extends Controller
             $row->update([
                 'invitation_status' => 'aceptado',
                 'responded_at' => now(),
-                'attended' => true,
+                // Aceptar no es abordaje: la asistencia la marca el flujo de salida del vehículo.
+                'attended' => false,
                 'reject_reason' => null,
             ]);
         }
@@ -190,6 +205,12 @@ class ParticipantController extends Controller
                 'status' => $row->request->status,
             ] : null,
         ]);
+    }
+
+    private function tripHasLeft(PassengerManifest $row): bool
+    {
+        return in_array($row->request?->status, self::CLOSED_STATUSES, true)
+            || in_array($row->request?->routeSheet?->trip_status, self::DEPARTED_TRIP_STATUSES, true);
     }
 
     public function searchStudents(Request $request)

@@ -73,7 +73,7 @@ class GenerateAlertsAction
         }
 
         foreach (Vehicle::all() as $vehicle) {
-            if ($vehicle->current_mileage >= $vehicle->next_oil_change_mileage) {
+            if ($vehicle->isOilChangeOverdue()) {
                 $this->upsert(
                     key: 'mantenimiento:'.$vehicle->id,
                     type: 'mantenimiento',

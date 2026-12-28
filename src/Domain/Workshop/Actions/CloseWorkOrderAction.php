@@ -68,7 +68,7 @@ class CloseWorkOrderAction
             ];
 
             if ($workOrder->maintenance_type === 'cambio_aceite') {
-                $vehicleData['next_oil_change_mileage'] = $vehicle->current_mileage + 5000;
+                $vehicleData['next_oil_change_mileage'] = $vehicle->current_mileage + Vehicle::OIL_CHANGE_INTERVAL_KM;
             }
 
             $vehicle->update($vehicleData);

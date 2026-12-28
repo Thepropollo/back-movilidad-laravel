@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Domain\Auth\Models\Driver;
 use Domain\Trips\Models\RouteSheet;
 use Domain\Solicitudes\Support\RequestWorkflow;
+use Domain\Vehicles\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -54,6 +55,14 @@ class DriverRespondController extends Controller
                     'message' => 'Asignación rechazada. Secretaría debe reasignar.',
                     'route_sheet' => $sheet->fresh(['request', 'vehicle', 'driver.user']),
                 ]);
+            }
+
+            // Estado leído con lock: si taller o baja lo cambió después de asignar, no se sobrescribe.
+            $vehicle = Vehicle::whereKey($sheet->vehicle_id)->lockForUpdate()->firstOrFail();
+            if ($vehicle->operational_status !== 'disponible') {
+                return response()->json([
+                    'message' => 'El vehículo ya no está disponible. Secretaría debe reasignar la hoja de ruta.',
+                ], 422);
             }
 
             $sheet->update([

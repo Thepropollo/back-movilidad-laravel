@@ -65,6 +65,7 @@ class RegisterDeliveryArrivalAction
                 'operational_status' => 'disponible',
                 'current_mileage' => $checkpointMileage,
             ]);
+            $routeSheet->driver?->update(['is_available' => true]);
 
             return $routeSheet->fresh();
         });

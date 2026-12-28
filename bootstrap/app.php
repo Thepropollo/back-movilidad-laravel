@@ -73,6 +73,18 @@ $app = Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Las acciones lanzan ValidationException con mensaje genérico: en API se expone el primer error como message.
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $generic = 'The given data was invalid.';
+            $message = $e->getMessage() === $generic ? (collect($e->errors())->flatten()->first() ?? $generic) : $e->getMessage();
+
+            return response()->json(['message' => $message, 'errors' => $e->errors()], $e->status);
+        });
+
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*') || config('app.debug')) {
                 return null;

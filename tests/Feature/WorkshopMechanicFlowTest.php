@@ -71,7 +71,8 @@ class WorkshopMechanicFlowTest extends TestCase
         // 6. Secretaría recibe el aviso de que la unidad está lista.
         Sanctum::actingAs($secretary);
         $ready = collect($this->getJson('/api/alertas')->assertOk()->json('alerts'))
-            ->firstWhere('type', 'orden_taller_cerrada');
+            ->where('type', 'orden_taller_cerrada')
+            ->firstWhere('detail.orden', '#'.$mine->id);
         $this->assertNotNull($ready);
         $this->assertSame('#'.$mine->id, $ready['detail']['orden']);
         $this->assertStringContainsString('pastillas delanteras', $ready['message']);

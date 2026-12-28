@@ -9,6 +9,10 @@ namespace Domain\Auth\Support;
  */
 final class PermissionCatalog
 {
+    public const HOJAS_RUTA_GESTIONAR = 'hojas_ruta.gestionar';
+
+    public const TALLERES_GESTIONAR = 'talleres.gestionar';
+
     /**
      * @var array<string, array{label: string, description: string, group: string}>
      */
