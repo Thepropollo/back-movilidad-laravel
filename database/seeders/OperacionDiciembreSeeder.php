@@ -61,6 +61,7 @@ class OperacionDiciembreSeeder extends Seeder
         $this->seedRoles();
         $this->call(PermissionSeeder::class);
         $this->seedUsers();
+        $this->call(DemoAccountsSeeder::class);
         $this->seedCatalogos();
         $this->seedVehiculos();
         $this->seedTaller();
