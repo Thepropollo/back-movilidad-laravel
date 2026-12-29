@@ -4242,6 +4242,42 @@
                 ]
             }
         },
+        "/api/documentos/disponibles": {
+            "get": {
+                "tags": [
+                    "Documentos y Firma Digital"
+                ],
+                "summary": "Registros con los que un formato puede emitirse",
+                "description": "Devuelve en ids solo las solicitudes, órdenes o novedades accesibles que tienen todos los datos del formato.",
+                "operationId": "get_api_documentos_disponibles",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista de ids"
+                    },
+                    "401": {
+                        "description": "No autenticado"
+                    },
+                    "422": {
+                        "description": "Formato no válido o no permitido"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/documentos/requisitos": {
             "get": {
                 "tags": [

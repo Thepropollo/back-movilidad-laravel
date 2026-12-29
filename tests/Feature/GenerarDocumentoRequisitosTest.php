@@ -318,4 +318,32 @@ class GenerarDocumentoRequisitosTest extends TestCase
             ->assertJsonPath('can_generate', true)
             ->assertJsonPath('missing', []);
     }
+
+    public function test_disponibles_solo_lista_registros_que_se_pueden_generar(): void
+    {
+        $sinHoja = $this->solicitud(false, 'PORTOVIEJO SIN HOJA');
+        $completa = $this->solicitud(true, 'PORTOVIEJO CON HOJA');
+        $this->como('secretaria@uleam.edu.ec');
+
+        $ids = $this->getJson('/api/documentos/disponibles?type=hoja_ruta')->assertOk()->json('ids');
+
+        $this->assertContains($completa, $ids);
+        $this->assertNotContains($sinHoja, $ids);
+    }
+
+    public function test_disponibles_no_expone_solicitudes_ajenas(): void
+    {
+        $id = $this->solicitud(true);
+        $otro = User::where('email', 'docente@uleam.edu.ec')->firstOrFail()->replicate();
+        $otro->email = 'otro.docente@uleam.edu.ec';
+        $otro->national_id = '1710034065';
+        $otro->faculty_institution = 'OTRA';
+        $otro->save();
+        $otro->roles()->sync(User::where('email', 'docente@uleam.edu.ec')->firstOrFail()->roles->pluck('id'));
+        Sanctum::actingAs($otro);
+
+        $ids = $this->getJson('/api/documentos/disponibles?type=hoja_ruta')->assertOk()->json('ids');
+
+        $this->assertNotContains($id, $ids);
+    }
 }
