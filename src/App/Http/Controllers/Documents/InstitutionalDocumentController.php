@@ -29,9 +29,19 @@ class InstitutionalDocumentController extends Controller
         protected GenerateInstitutionalDocumentAction $generateAction
     ) {}
 
-    public function catalog()
+    public function catalog(Request $request)
     {
-        return response()->json(GeneratedDocument::CATALOG);
+        $formats = array_filter(GeneratedDocument::CATALOG, function (string $type) use ($request) {
+            try {
+                $this->assertCanGenerate($request->user(), $type, null, null, null);
+
+                return true;
+            } catch (ValidationException) {
+                return false;
+            }
+        }, ARRAY_FILTER_USE_KEY);
+
+        return response()->json($formats);
     }
 
     public function index(Request $request)
