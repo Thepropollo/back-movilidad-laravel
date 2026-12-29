@@ -188,7 +188,11 @@ class InstitutionalDocumentController extends Controller
             return $this->generateAction->missingRequirements($type, ...$link) === [];
         })->values();
 
-        return response()->json(['ids' => $ids]);
+        // La pantalla no puede armar estas opciones con sus propios listados: no incluyen todo lo que el rol puede emitir.
+        $columns = $model === MobilizationRequest::class ? ['id', 'destination', 'status'] : ['id'];
+        $items = $model::query()->whereKey($ids)->orderByDesc('id')->get()->map->only($columns)->values();
+
+        return response()->json(['ids' => $ids, 'items' => $items]);
     }
 
     /** Sirve el archivo guardado al generarse: no lo regenera, así el hash no cambia entre descargas. */
