@@ -7,6 +7,7 @@ use Domain\Auth\Models\User;
 use Domain\Fuel\Actions\CreateFuelOrderAction;
 use Domain\Fuel\Models\ServiceStation;
 use Domain\Solicitudes\Actions\CreateMobilizationRequestAction;
+use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Trips\Actions\RecordTripEvaluationAction;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Actions\CloseWorkOrderAction;
@@ -31,9 +32,15 @@ class DemoRecordsSeeder extends OperacionDiciembreSeeder
 
     public function run(): void
     {
-        if (Vehicle::withoutGlobalScopes()->where('plate', self::MARKER_PLATE)->exists()) {
-            return;
+        if (! Vehicle::withoutGlobalScopes()->where('plate', self::MARKER_PLATE)->exists()) {
+            $this->records();
         }
+
+        $this->block('datos para documentos', fn () => $this->documentData());
+    }
+
+    private function records(): void
+    {
 
         if (! $this->block('base', fn () => $this->base())) {
             return;
@@ -45,6 +52,20 @@ class DemoRecordsSeeder extends OperacionDiciembreSeeder
         $this->block('viaje sin evaluar', fn () => $this->viajeSinEvaluar());
         $this->block('viaje en ruta', fn () => $this->viajeEnRuta());
         $this->block('viaje por aceptar', fn () => $this->viajePorAceptar());
+    }
+
+    /** The mobilization order needs a job title and a communication number; fills only blanks on demo data. */
+    private function documentData(): void
+    {
+        $requests = MobilizationRequest::whereHas('routeSheet.vehicle', fn ($q) => $q->where('plate', 'like', 'DMO-%'))->get();
+
+        foreach ($requests as $request) {
+            if (! $request->communication_number) {
+                $request->forceFill(['communication_number' => sprintf('ULEAM-DEMO-%04d', $request->id)])->save();
+            }
+        }
+
+        User::whereIn('id', $requests->pluck('requester_id'))->whereNull('job_title')->update(['job_title' => 'Docente titular']);
     }
 
     /** A failed block is rolled back and reported; it must never abort the container start. */
