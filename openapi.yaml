@@ -1,37 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sistema de Gestión de Transporte y Movilización Institucional - ULEAM
-  description: "# API del Sistema de Gestión de Transporte y Flota Institucional (ULEAM)\n\nBienvenido\
-    \ a la documentación oficial e interactiva de la API REST del Sistema de Transporte de la Universidad\
-    \ Laica Eloy Alfaro de Manabí (ULEAM), impulsada por **Scalar**.\n\n---\n\n## \U0001F3DB️ Propósito\
-    \ y Alcance\nEsta plataforma automatiza el ciclo integral de transporte universitario, desde la solicitud\
-    \ docente hasta la liquidación final de viáticos y auditoría técnica:\n1. **Gestión de Solicitudes:**\
-    \ Movilizaciones académicas internas (dentro de la provincia) y externas (nacionales).\n2. **Flujo\
-    \ de Autorizaciones:** Filtro por Secretaría/Jefatura de Transporte y Vicerrectorado Académico/Rectorado.\n\
-    3. **Planificación y Asignación:** Generación de hojas de ruta, asignación de choferes, vehículos\
-    \ y agenda operativa.\n4. **Inspecciones y Mantenimiento Técnico:** Checklist digital de componentes,\
-    \ neumáticos, actas de entrega/recepción en garita y órdenes de taller.\n5. **Combustible:** Convenios\
-    \ con estaciones de servicio y órdenes de abastecimiento con código de validación.\n6. **Liquidación\
-    \ y Viáticos:** Cálculo transparente de horas extras y subsistencias bajo normativa institucional.\n\
-    7. **Documentos Oficiales y registro de firma de aplicación (Ed25519 con Sodium disponible; fallback\
-    \ HMAC usando APP_KEY):** Trazabilidad documental con sellos de tiempo, firmas criptográficas SHA-256\
-    \ e interoperabilidad de códigos de calidad (PST-01-F-003, PST-01-F-006, PST-01-F-004.1, PST-01-F-003-OT,\
-    \ PAM-04-F-007).\n\n---\n\n## \U0001F510 Autenticación y Seguridad\nLa API utiliza **Laravel Sanctum**\
-    \ para autenticación mediante Bearer Tokens.\n- Para autenticarse, envíe una petición `POST /api/login`\
-    \ con sus credenciales.\n- En las peticiones posteriores, incluya la cabecera HTTP:\n  ```http\n \
-    \ Authorization: Bearer <tu_token_aqui>\n  Accept: application/json\n  ```\n\n### Cuentas Semilla\
-    \ de Prueba (Entorno de Desarrollo)\n| Rol | Correo Institucional | Contraseña | Responsabilidad |\n\
-    | :--- | :--- | :--- | :--- |\n| **Secretaría / Admin** | `secretaria@uleam.edu.ec` | `password` |\
-    \ Autorizaciones, hojas de ruta, choferes, flota, combustible y compensaciones. |\n| **Docente / Solicitante**\
-    \ | `docente@uleam.edu.ec` | `password` | Creación de solicitudes, manifiesto de estudiantes y seguimiento.\
-    \ |\n| **Vicerrectorado** | `vicerrector@uleam.edu.ec` | `password` | Aprobación de viajes externos\
-    \ a escala nacional. |\n| **Conductor / Chofer** | `conductor@uleam.edu.ec` | `password` | Aceptación\
-    \ de viajes, registro de paradas, novedad en ruta y viáticos. |\n| **Mecánico de Patio** | `mecanico@uleam.edu.ec`\
-    \ | `password` | Inspecciones pre-operacionales, actas garita y órdenes de mantenimiento. |\n| **Facultad**\
-    \ | `facultad@uleam.edu.ec` | `password` | Supervisión de movilizaciones adscritas a la unidad académica.\
-    \ |\n| **Estudiante** | `estudiante@uleam.edu.ec` | `password` | Confirmación de participación como\
-    \ pasajero. |\n La firma se guarda como metadato separado y no queda embebida ni certificada por una\
-    \ autoridad en el PDF."
+  description: API de SIGMOV para solicitudes de movilización, autorizaciones, asignación de vehículos y
+    conductores, hojas de ruta, taller, combustible, compensaciones, documentos e informes. La autenticación
+    usa Laravel Sanctum; las consultas y operaciones respetan los roles y permisos del usuario. Para probar,
+    utilice cuentas autorizadas de un entorno aislado.
   version: 1.0.0
   contact:
     name: Dirección de Transporte y Mantenimiento - ULEAM
@@ -63,8 +36,7 @@ tags:
 - name: Taller y Garita
   description: Actas de entrega-recepción, inspecciones pre/post viaje, novedades y órdenes de trabajo.
 - name: Documentos y Firma Digital
-  description: Generación de formatos PDF de calidad con hash SHA-256, firmas digitales y verificación
-    pública.
+  description: Generación y consulta de documentos institucionales en los formatos disponibles.
 - name: Alertas y Notificaciones
   description: Campana de notificaciones operativas en tiempo real y lectura de avisos.
 - name: Monitoreo y Evaluaciones
@@ -76,6 +48,129 @@ tags:
 - name: Administración Maestra
   description: Mantenimiento maestro de usuarios, roles, catálogo de vehículos y choferes.
 paths:
+  /api/admin/movilizaciones:
+    get:
+      tags:
+      - Administración Maestra
+      operationId: get_api_admin_movilizaciones
+      summary: Consultar solicitudes y asignaciones
+      description: Consulta de solo lectura para administrador y secretaría con permiso
+        auditoria.ver. Permite buscar por número, solicitante, conductor, placa o ruta.
+        issued_by identifica al emisor de la hoja; assigned_by identifica al responsable
+        de la última asignación o reasignación.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 150
+      - name: status
+        in: query
+        schema:
+          type: string
+          maxLength: 50
+      - name: assignment
+        in: query
+        schema:
+          type: string
+          enum:
+          - assigned
+          - unassigned
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: per_page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      responses:
+        '200':
+          description: Solicitudes paginadas sin datos privados de cuentas o pasajeros
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        status:
+                          type: string
+                        mobilization_type:
+                          type: string
+                        origin:
+                          type: string
+                        destination:
+                          type: string
+                        departure_date:
+                          type:
+                          - string
+                          - 'null'
+                        return_date:
+                          type:
+                          - string
+                          - 'null'
+                        requester_name:
+                          type:
+                          - string
+                          - 'null'
+                        faculty:
+                          type:
+                          - string
+                          - 'null'
+                        route_sheet:
+                          type:
+                          - object
+                          - 'null'
+                          properties:
+                            id:
+                              type: integer
+                            trip_status:
+                              type: string
+                            driver_response:
+                              type: string
+                            driver_name:
+                              type:
+                              - string
+                              - 'null'
+                            vehicle_plate:
+                              type:
+                              - string
+                              - 'null'
+                            assigned_by:
+                              type:
+                              - string
+                              - 'null'
+                            issued_by:
+                              type:
+                              - string
+                              - 'null'
+                            vehicle_description:
+                              type: string
+                  total:
+                    type: integer
+                  current_page:
+                    type: integer
+                  last_page:
+                    type: integer
+                  per_page:
+                    type: integer
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol o permiso insuficiente
+        '422':
+          description: Filtros inválidos
   /api/login:
     post:
       tags:
@@ -444,53 +539,6 @@ paths:
                 observation:
                   type: string
                   example: Disponibilidad de bus interprovincial confirmada.
-  /api/solicitudes/{id}/aprobar-rectorado:
-    patch:
-      tags:
-      - Solicitudes de Movilización
-      summary: Aprobación superior por Vicerrectorado / Rectorado
-      description: Requisito mandatorio para solicitudes de tipo 'externa' (viajes fuera de Manabí).
-      operationId: patch_api_solicitudes_id_aprobar-rectorado
-      responses:
-        '200':
-          description: Operación exitosa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseSuccess'
-        '401':
-          description: No autenticado o token inválido
-        '403':
-          description: Permisos insuficientes para este recurso
-        '422':
-          description: Error de validación en los parámetros enviados
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseError'
-      security:
-      - bearerAuth: []
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - approved
-              properties:
-                approved:
-                  type: boolean
-                  example: true
-                observation:
-                  type: string
-                  example: Comisión académica aprobada con fondos institucionales.
   /api/estudiantes:
     get:
       tags:
@@ -610,7 +658,11 @@ paths:
       tags:
       - Participantes y Pasajeros
       summary: Invitaciones recibidas por el estudiante autenticado
-      description: El estudiante visualiza los viajes a los cuales ha sido convocado por sus docentes.
+      description: 'El estudiante visualiza los viajes a los cuales ha sido convocado por sus docentes.
+
+
+        Respuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre
+        todo el alcance del usuario: total, pendientes, aceptadas, rechazadas.'
       operationId: get_api_mis-invitaciones
       responses:
         '200':
@@ -631,6 +683,19 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: Página (por defecto 1)
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Filas por página, máx. 100 (por defecto 10)
+        schema:
+          type: integer
   /api/participantes/{id}/responder:
     patch:
       tags:
@@ -1338,7 +1403,11 @@ paths:
       tags:
       - Flota y Conductores
       summary: Historial de viajes del conductor o visión integral para secretaría
-      description: Historial de viajes del conductor o visión integral para secretaría
+      description: 'Historial de viajes del conductor o visión integral para secretaría
+
+
+        Respuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre
+        todo el alcance del usuario: total, pendientes, aceptados, rechazados, en_ruta.'
       operationId: get_api_mis-viajes
       responses:
         '200':
@@ -1359,6 +1428,37 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: Página (por defecto 1)
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Filas por página, máx. 100 (por defecto 10)
+        schema:
+          type: integer
+      - name: activos
+        in: query
+        required: false
+        description: 1 = solo registros pendientes o en curso
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 1
+      - name: por_reasignar
+        in: query
+        required: false
+        description: 1 = asignaciones pendientes o rechazadas
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 1
   /api/estaciones-servicio:
     get:
       tags:
@@ -1647,7 +1747,11 @@ paths:
       tags:
       - Combustible y Estaciones
       summary: Órdenes de combustible asignadas al conductor autenticado
-      description: Órdenes de combustible asignadas al conductor autenticado
+      description: 'Órdenes de combustible asignadas al conductor autenticado
+
+
+        Respuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre
+        todo el alcance del usuario: total, emitidas, despachadas, galones.'
       operationId: get_api_mis-ordenes-combustible
       responses:
         '200':
@@ -1668,6 +1772,28 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: Página (por defecto 1)
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Filas por página, máx. 100 (por defecto 10)
+        schema:
+          type: integer
+      - name: activos
+        in: query
+        required: false
+        description: 1 = solo registros pendientes o en curso
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 1
   /api/compensaciones/pendientes:
     get:
       tags:
@@ -1919,7 +2045,11 @@ paths:
       tags:
       - Compensaciones y Viáticos
       summary: Historial de compensaciones del chofer autenticado
-      description: Historial de compensaciones del chofer autenticado
+      description: 'Historial de compensaciones del chofer autenticado
+
+
+        Respuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre
+        todo el alcance del usuario: total_payout, pendientes, aceptados, disputa.'
       operationId: get_api_mis-compensaciones
       responses:
         '200':
@@ -1940,6 +2070,19 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: Página (por defecto 1)
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Filas por página, máx. 100 (por defecto 10)
+        schema:
+          type: integer
   /api/compensaciones/{id}/confirmar:
     patch:
       tags:
@@ -2431,6 +2574,37 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: stock
+        in: query
+        schema:
+          type: string
+          enum:
+          - ok
+          - bajo
+          - agotado
+      - name: category
+        in: query
+        schema:
+          type: string
+          enum:
+          - aceite
+          - filtro
+          - freno
+          - otro
+      - name: page
+        in: query
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        schema:
+          type: integer
+          maximum: 100
   /api/mecanicos:
     get:
       tags:
@@ -3305,19 +3479,8 @@ paths:
     patch:
       tags:
       - Tarifas Institucionales
-      summary: Suspender o reactivar una tarifa institucional
+      summary: Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)
       description: Suspender o reactivar una tarifa institucional (una tarifa suspendida vale 0 en los cálculos)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - is_active
-              properties:
-                is_active:
-                  type: boolean
       operationId: patch_api_tarifas_id_estado
       responses:
         '200':
@@ -3344,12 +3507,27 @@ paths:
         required: true
         schema:
           type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - is_active
+              properties:
+                is_active:
+                  type: boolean
   /api/admin/usuarios:
     get:
       tags:
       - Administración Maestra
       summary: 'CRUD: Listar usuarios con paginación y búsqueda'
-      description: 'CRUD: Listar usuarios con paginación y búsqueda'
+      description: 'CRUD: Listar usuarios con paginación y búsqueda
+
+
+        Respuesta paginada (`data`, `current_page`, `last_page`, `total`, `from`, `to`) con `summary` sobre
+        todo el alcance del usuario: total, activos.'
       operationId: get_api_admin_usuarios
       responses:
         '200':
@@ -3371,18 +3549,45 @@ paths:
       security:
       - bearerAuth: []
       parameters:
-      - name: search
-        in: query
-        schema:
-          type: string
-      - name: faculty
-        in: query
-        schema:
-          type: string
       - name: page
         in: query
+        required: false
+        description: Página (por defecto 1)
         schema:
           type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: Filas por página, máx. 100 (por defecto 10)
+        schema:
+          type: integer
+      - name: search
+        in: query
+        required: false
+        description: Nombre, correo o cédula
+        schema:
+          type: string
+      - name: role
+        in: query
+        required: false
+        description: Nombre del rol
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        description: Estado de la cuenta
+        schema:
+          type: string
+          enum:
+          - activos
+          - bloqueados
+      - name: faculty
+        in: query
+        required: false
+        description: Facultad o dependencia
+        schema:
+          type: string
     post:
       tags:
       - Administración Maestra
@@ -3692,6 +3897,314 @@ paths:
                 $ref: '#/components/schemas/ApiResponseError'
       security:
       - bearerAuth: []
+  /api/categorias-consumo/{id}:
+    put:
+      tags:
+      - Categorías de consumo
+      summary: Actualizar categoría de consumo
+      description: Actualizar categoría de consumo
+      operationId: put_api_categorias_consumo_id
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - km_per_gallon
+              properties:
+                name:
+                  type: string
+                  example: Camioneta
+                km_per_gallon:
+                  type: number
+                  example: 32
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /api/insumos/{id}/movimientos:
+    get:
+      tags:
+      - Taller y Garita
+      summary: Entradas y salidas de un material
+      description: Entradas y salidas de un material
+      operationId: get_api_insumos_id_movimientos
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - ingreso
+          - salida
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        schema:
+          type: integer
+  /api/solicitudes/{id}/aprobar-gerencia:
+    patch:
+      tags:
+      - Solicitudes de Movilización
+      summary: Aprobación superior por la Gerencia Administrativa
+      description: Requisito mandatorio para solicitudes de tipo 'externa' (viajes fuera de Manabí).
+      operationId: patch_api_solicitudes_id_aprobar-gerencia
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - approved
+              properties:
+                approved:
+                  type: boolean
+                  example: true
+                observation:
+                  type: string
+                  example: Comisión académica aprobada con fondos institucionales.
+  /api/hojas-ruta/{id}/posicion:
+    post:
+      tags:
+      - Monitoreo y Evaluaciones
+      summary: Reportar la posición actual del viaje en curso
+      description: La envía el conductor asignado. Solo se conserva la última posición.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - latitude
+              - longitude
+              properties:
+                latitude:
+                  type: number
+                longitude:
+                  type: number
+      responses:
+        '204':
+          description: Posición guardada
+        '401':
+          description: No autenticado
+        '403':
+          description: La hoja de ruta no es del conductor
+        '422':
+          description: Datos inválidos o viaje no en curso
+  /api/insumos/ingresos:
+    post:
+      tags:
+      - Taller y Garita
+      summary: Registrar un ingreso de materiales (varios por tanda)
+      description: Cada línea suma stock a un material existente (supply_id) o crea uno nuevo (supply_name
+        y measurement_unit).
+      operationId: post_api_insumos_ingresos
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - items
+              properties:
+                reference:
+                  type: string
+                  example: Factura 001
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - quantity
+                    properties:
+                      supply_id:
+                        type: integer
+                        example: 1
+                      supply_name:
+                        type: string
+                      measurement_unit:
+                        type: string
+                      quantity:
+                        type: integer
+                        example: 5
+  /api/categorias-consumo:
+    get:
+      tags:
+      - Categorías de consumo
+      summary: Listar categorías de consumo
+      description: Listar categorías de consumo
+      operationId: get_api_categorias_consumo
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Categorías de consumo
+      summary: Crear categoría de consumo
+      description: Crear categoría de consumo
+      operationId: post_api_categorias_consumo
+      responses:
+        '200':
+          description: Operación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseSuccess'
+        '401':
+          description: No autenticado o token inválido
+        '403':
+          description: Permisos insuficientes para este recurso
+        '422':
+          description: Error de validación en los parámetros enviados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - km_per_gallon
+              properties:
+                name:
+                  type: string
+                  example: Camioneta
+                km_per_gallon:
+                  type: number
+                  example: 32
 components:
   securitySchemes:
     bearerAuth:
@@ -3700,6 +4213,55 @@ components:
       bearerFormat: Sanctum Token
       description: Token de autenticación emitido en el endpoint `/api/login` o `/api/register`.
   schemas:
+    ResourceAssignment:
+      type: object
+      properties:
+        route_sheet_id:
+          type: integer
+        request_id:
+          type: integer
+        trip_status:
+          type: string
+          enum:
+          - programado
+          - en_ruta
+          - pendiente_feedback
+        driver_response:
+          type:
+          - string
+          - 'null'
+        driver_name:
+          type:
+          - string
+          - 'null'
+        vehicle_plate:
+          type:
+          - string
+          - 'null'
+        origin:
+          type:
+          - string
+          - 'null'
+        destination:
+          type:
+          - string
+          - 'null'
+        departure_date:
+          type:
+          - string
+          - 'null'
+        departure_time:
+          type:
+          - string
+          - 'null'
+        return_date:
+          type:
+          - string
+          - 'null'
+        return_time:
+          type:
+          - string
+          - 'null'
     User:
       type: object
       properties:
@@ -3881,6 +4443,12 @@ components:
     Vehicle:
       type: object
       properties:
+        active_assignments:
+          type: array
+          description: Hojas de ruta sin cerrar, incluyendo asignaciones pendientes de respuesta
+            o reasignación. No implica que el viaje esté en ruta.
+          items:
+            $ref: '#/components/schemas/ResourceAssignment'
         id:
           type: integer
           example: 3
@@ -3920,6 +4488,12 @@ components:
     Driver:
       type: object
       properties:
+        active_assignments:
+          type: array
+          description: Hojas de ruta sin cerrar, incluyendo asignaciones pendientes de respuesta
+            o reasignación. No implica que el viaje esté en ruta.
+          items:
+            $ref: '#/components/schemas/ResourceAssignment'
         id:
           type: integer
           example: 2
@@ -4017,6 +4591,17 @@ components:
     DriverCompensation:
       type: object
       properties:
+        dispute_observation:
+          type: string
+          nullable: true
+          description: Observación de disputa separada del comprobante; se limpia al registrar la corrección.
+        payment_receipt_url:
+          type: string
+          nullable: true
+          description: Referencia o enlace del comprobante; una disputa no lo sobrescribe.
+        payment_status:
+          type: string
+          enum: [pendiente_comprobante, en_disputa, confirmado_conductor, verificado_movilidad]
         id:
           type: integer
           example: 3

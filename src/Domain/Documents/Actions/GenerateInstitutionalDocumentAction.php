@@ -4,13 +4,12 @@ namespace Domain\Documents\Actions;
 
 use Domain\Auth\Models\User;
 use Domain\Documents\Models\GeneratedDocument;
-use Domain\Solicitudes\Models\MobilizationRequest;
-use Domain\Trips\Models\RouteSheet;
 use Domain\Documents\Support\DocxTemplate;
 use Domain\Documents\Support\OfficeConverter;
-use Domain\Solicitudes\Support\RequestWorkflow;
-use Domain\Documents\Support\SimplePdf;
 use Domain\Documents\Support\SpreadsheetTemplate;
+use Domain\Solicitudes\Models\MobilizationRequest;
+use Domain\Solicitudes\Support\RequestWorkflow;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
@@ -340,7 +339,7 @@ class GenerateInstitutionalDocumentAction
 
     private function hhmm(?string $time): string
     {
-        return $time ? substr($time, 0, 5) : '';
+        return $time ? \Carbon\Carbon::parse($time)->format('H:i') : '';
     }
 
     private function personName(?User $user): string
@@ -579,7 +578,7 @@ class GenerateInstitutionalDocumentAction
             $this->hhmm($stop->arrival_time),
             '',
         ])->values()->all();
-        $template->fillRepeatingRows(0, 9, $stops);
+        $template->fillRepeatingRows(0, 9, $stops, 5);
 
         $notes = [];
         foreach ($this->approvers($request) as $label => $user) {
@@ -697,7 +696,6 @@ class GenerateInstitutionalDocumentAction
         }
         $template->setBelow('DETALLE', $detail, 0, 1);
 
-
         return $template->toBinary();
     }
 
@@ -740,7 +738,6 @@ class GenerateInstitutionalDocumentAction
         $template->removeEmptyParagraphs('OBSERVACIONES');
         $template->appendInCell('OBSERVACIONES', [implode(' ', $observations)]);
 
-
         return $template->toBinary();
     }
 
@@ -756,7 +753,6 @@ class GenerateInstitutionalDocumentAction
         $template->setRight('PLACA', $vehicle?->plate);
         $template->setRight('KILOMETRAJE', $vehicle?->current_mileage);
         $template->appendInCell('NOVEDADES', [(string) $issue->description]);
-
 
         return $template->toBinary();
     }

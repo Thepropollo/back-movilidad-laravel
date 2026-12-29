@@ -67,6 +67,7 @@ class DriverCompensationMineController extends Controller
             $comp->update([
                 'payment_status' => PaymentStatus::EN_DISPUTA,
                 'payment_dispute_reason' => $observation,
+                'dispute_observation' => $observation,
             ]);
         } else {
             $comp->update([

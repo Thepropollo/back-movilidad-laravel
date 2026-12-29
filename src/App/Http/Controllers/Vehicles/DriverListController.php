@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Vehicles;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Domain\Auth\Models\Driver;
+use Domain\Trips\Support\ResourceAssignmentSummary;
 use Illuminate\Http\Request;
 
 class DriverListController extends Controller
@@ -16,7 +17,7 @@ class DriverListController extends Controller
             return $this->permissionDenied();
         }
 
-        $drivers = Driver::with(['user', 'licenses'])->get()->map(function ($driver) {
+        $drivers = Driver::with(['user', 'licenses', 'routeSheets' => ResourceAssignmentSummary::relation()])->get()->map(function ($driver) {
             $activeLicense = $driver->licenses()
                 ->where('current_points', '>', 0)
                 ->where('expiration_date', '>=', Carbon::today())
@@ -28,7 +29,8 @@ class DriverListController extends Controller
             $statusLabel = 'available';
 
             if (! $driver->is_available) {
-                $statusDetails = 'En viaje / No disponible';
+                $statusDetails = $driver->routeSheets->contains('trip_status', 'en_ruta')
+                    ? 'En ruta' : 'No disponible para una nueva asignación';
                 $statusLabel = 'on_trip';
             } elseif (! $activeLicense) {
                 $latestLicense = $driver->licenses()->first();
@@ -50,6 +52,7 @@ class DriverListController extends Controller
             }
 
             return [
+                'active_assignments' => $driver->routeSheets->map(fn ($sheet) => ResourceAssignmentSummary::present($sheet))->values(),
                 'id' => $driver->id,
                 'user_id' => $driver->user_id,
                 'name' => $driver->user ? ($driver->user->first_name.' '.$driver->user->last_name) : 'Chofer sin nombre',

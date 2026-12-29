@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AdminUserPasswordResetController;
 use App\Http\Controllers\Admin\AuditRequestLogListController;
 use App\Http\Controllers\Admin\AuditRequestLogShowController;
+use App\Http\Controllers\Admin\MobilizationOverviewController;
 use App\Http\Controllers\Admin\RateConfigurationListController;
 use App\Http\Controllers\Admin\RateConfigurationStatusController;
 use App\Http\Controllers\Admin\RateConfigurationStoreController;
@@ -37,3 +38,7 @@ Route::middleware('permission:auditoria.ver')->group(function () {
     Route::get('/auditoria/peticiones', AuditRequestLogListController::class);
     Route::get('/auditoria/peticiones/{id}', AuditRequestLogShowController::class)->whereNumber('id');
 });
+
+// Consulta operativa: lectura con el permiso de auditoría existente.
+Route::get('admin/movilizaciones', MobilizationOverviewController::class)
+    ->middleware(['role:administrador,secretaria', 'permission:auditoria.ver']);

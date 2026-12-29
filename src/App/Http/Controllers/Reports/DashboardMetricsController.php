@@ -7,8 +7,8 @@ use Domain\Auth\Models\Driver;
 use Domain\Auth\Models\User;
 use Domain\Solicitudes\Models\MobilizationRequest;
 use Domain\Solicitudes\Models\PassengerManifest;
-use Domain\Trips\Models\RouteSheet;
 use Domain\Solicitudes\Support\RequestWorkflow;
+use Domain\Trips\Models\RouteSheet;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Workshop\Models\IssueLog;
 use Domain\Workshop\Models\WorkshopWorkOrder;
@@ -117,7 +117,7 @@ class DashboardMetricsController extends Controller
             ],
             'queue' => array_values(array_filter([
                 $pendingAuth ? $this->queueItem('auth', 'Autorizar solicitudes', $pendingAuth, '/app/secretaria/autorizar', 'Internas y externas, sin oficio físico.') : null,
-                $pendingGerencia ? $this->queueItem('vic', 'Externas en Gerencia Administrativa', $pendingGerencia, '/app/secretaria/solicitudes', 'Solicitudes externas que esperan visto bueno de la Gerencia Administrativaado.') : null,
+                $pendingGerencia ? $this->queueItem('vic', 'Externas en Gerencia Administrativa', $pendingGerencia, '/app/secretaria/solicitudes', 'Solicitudes externas que esperan el visto bueno de Gerencia Administrativa.') : null,
                 $pendingAssign ? $this->queueItem('assign', 'Asignar conductor y vehículo', $pendingAssign, '/app/secretaria/asignar', 'Solicitudes autorizadas sin conductor ni vehículo asignado.') : null,
                 $soon ? $this->queueItem('soon', 'Priorizar salidas próximas', $soon, '/app/secretaria/agenda', 'Agenda de las próximas 48 horas.') : null,
                 $fleetAlerts ? $this->queueItem('fleet', 'Atender mantenimiento', $fleetAlerts, '/app/secretaria/taller', 'Vehículos con cambio de aceite vencido, taller abierto o novedad sin resolver.') : null,
@@ -192,7 +192,9 @@ class DashboardMetricsController extends Controller
 
     private function facultad(User $user): array
     {
-        $base = MobilizationRequest::whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
+        $base = trim((string) $user->faculty_institution) === ''
+            ? MobilizationRequest::where('requester_id', $user->id)
+            : MobilizationRequest::whereHas('requester', fn ($q) => $q->where('faculty_institution', $user->faculty_institution));
         $pending = (clone $base)->whereIn('status', ['pendiente_secretaria', 'pendiente_gerencia'])->count();
         $approved = (clone $base)->whereIn('status', ['autorizada_secretaria', 'aprobado_gerencia', 'aprobada', 'en_ruta', 'finalizada'])->count();
         $thisMonth = (clone $base)->whereMonth('departure_date', now()->month)->whereYear('departure_date', now()->year)->count();

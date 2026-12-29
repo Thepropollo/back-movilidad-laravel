@@ -82,9 +82,15 @@ class RouteMapController extends Controller
             $query->whereHas('request', fn ($q) => $q->where('requester_id', $user->id));
         } elseif ($user->hasPermission('solicitudes.ver_facultad')) {
             $faculty = $user->faculty_institution;
-            $query->whereHas('request.requester', fn ($q) => $q->where('faculty_institution', $faculty));
+            if (trim((string) $faculty) === '') {
+                $query->whereHas('request', fn ($q) => $q->where('requester_id', $user->id));
+            } else {
+                $query->whereHas('request.requester', fn ($q) => $q->where('faculty_institution', $faculty));
+            }
         } elseif ($user->hasPermission('invitaciones.responder')) {
-            $query->whereHas('request.passengers', fn ($q) => $q->where('user_id', $user->id));
+            $query->whereHas('request.passengers', fn ($q) => $q
+                ->where('user_id', $user->id)
+                ->where('invitation_status', 'aceptado'));
         } else {
             return response()->json([]);
         }
@@ -126,12 +132,16 @@ class RouteMapController extends Controller
             return true;
         }
 
-        if ($sheet->request && $sheet->request->passengers()->where('user_id', $user->id)->exists()) {
+        if ($sheet->request && $sheet->request->passengers()
+            ->where('user_id', $user->id)
+            ->where('invitation_status', 'aceptado')
+            ->exists()) {
             return true;
         }
 
         if ($user->hasPermission('solicitudes.ver_facultad')) {
-            return $sheet->request?->requester?->faculty_institution === $user->faculty_institution;
+            return trim((string) $user->faculty_institution) !== ''
+                && $sheet->request?->requester?->faculty_institution === $user->faculty_institution;
         }
 
         return false;

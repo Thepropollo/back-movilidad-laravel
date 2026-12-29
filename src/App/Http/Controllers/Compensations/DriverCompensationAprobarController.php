@@ -7,6 +7,8 @@ use Domain\Compensations\Models\DriverCompensation;
 use Domain\Compensations\Support\PaymentStatus;
 use Domain\Trips\Models\RouteSheet;
 use Domain\Solicitudes\Support\RequestWorkflow;
+use Domain\Workshop\Models\IssueLog;
+use Domain\Workshop\Models\WorkshopWorkOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -88,9 +90,14 @@ class DriverCompensationAprobarController extends Controller
             ]);
         }
 
-        // 4. Liberar el vehículo de vuelta a patio
-        if (! $otherActive('vehicle_id', $routeSheet->vehicle_id)) {
-            $routeSheet->vehicle->update([
+        // 4. Liberar el vehículo solo si no tiene otra hoja, OT abierta ni novedad pendiente/en revisión.
+        $vehicle = $routeSheet->vehicle;
+        $hasWorkshopBlock = $vehicle && (
+            WorkshopWorkOrder::where('vehicle_id', $vehicle->id)->whereNull('exit_date')->exists()
+            || IssueLog::where('vehicle_id', $vehicle->id)->whereIn('status', ['pendiente', 'en_revision'])->exists()
+        );
+        if ($vehicle && $vehicle->operational_status === 'en_viaje' && ! $otherActive('vehicle_id', $routeSheet->vehicle_id) && ! $hasWorkshopBlock) {
+            $vehicle->update([
                 'operational_status' => 'disponible',
             ]);
         }

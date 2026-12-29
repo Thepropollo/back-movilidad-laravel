@@ -17,10 +17,10 @@ class DriverCompensationReceiptDownloadController extends Controller
         }
 
         // Evita rutas fuera del directorio de comprobantes.
-        if (str_contains($receipt, '..') || ! Storage::disk('local')->exists($receipt)) {
+        if (str_contains($receipt, '..') || ! Storage::disk()->exists($receipt)) {
             return response()->json(['message' => 'El comprobante no está disponible.'], 404);
         }
 
-        return Storage::disk('local')->response($receipt);
+        return Storage::disk()->response($receipt);
     }
 }

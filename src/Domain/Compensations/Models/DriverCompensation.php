@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'overtime_50_rate_applied',
     'overtime_100_rate_applied',
     'payment_dispute_reason',
+    'dispute_observation',
 ])]
 class DriverCompensation extends Model
 {
