@@ -54,15 +54,17 @@ class DemoRecordsSeeder extends OperacionDiciembreSeeder
         $this->block('viaje por aceptar', fn () => $this->viajePorAceptar());
     }
 
-    /** The mobilization order needs a job title and a communication number; fills only blanks on demo data. */
+    /** Fills only the blanks the mobilization order and route sheet require on demo data. */
     private function documentData(): void
     {
         $requests = MobilizationRequest::whereHas('routeSheet.vehicle', fn ($q) => $q->where('plate', 'like', 'DMO-%'))->get();
 
         foreach ($requests as $request) {
-            if (! $request->communication_number) {
-                $request->forceFill(['communication_number' => sprintf('ULEAM-DEMO-%04d', $request->id)])->save();
-            }
+            $request->forceFill([
+                'communication_number' => $request->communication_number ?: sprintf('ULEAM-DEMO-%04d', $request->id),
+                'academic_program' => $request->academic_program ?: 'Tecnologías de la Información',
+                'public_servants_count' => $request->public_servants_count ?? 1,
+            ])->save();
         }
 
         User::whereIn('id', $requests->pluck('requester_id'))->whereNull('job_title')->update(['job_title' => 'Docente titular']);
