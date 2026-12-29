@@ -346,4 +346,15 @@ class GenerarDocumentoRequisitosTest extends TestCase
 
         $this->assertNotContains($id, $ids);
     }
+
+    public function test_catalogo_solo_ofrece_los_formatos_que_el_rol_puede_emitir(): void
+    {
+        $this->como('mecanico@uleam.edu.ec');
+        $mecanico = array_keys($this->getJson('/api/documentos/catalogo')->assertOk()->json());
+        $this->assertContains('acta_entrega', $mecanico);
+        $this->assertNotContains('orden_movilizacion', $mecanico);
+
+        $this->como('secretaria@uleam.edu.ec');
+        $this->assertCount(8, $this->getJson('/api/documentos/catalogo')->assertOk()->json());
+    }
 }
