@@ -47,10 +47,10 @@ use Illuminate\Support\Facades\Hash;
 class OperacionDiciembreSeeder extends Seeder
 {
     /** @var array<string, User> */
-    private array $users = [];
+    protected array $users = [];
 
     /** @var array<string, Vehicle> */
-    private array $vehicles = [];
+    protected array $vehicles = [];
 
     public function run(): void
     {
@@ -61,6 +61,7 @@ class OperacionDiciembreSeeder extends Seeder
         $this->seedRoles();
         $this->call(PermissionSeeder::class);
         $this->seedUsers();
+        $this->call(DemoAccountsSeeder::class);
         $this->seedCatalogos();
         $this->seedVehiculos();
         $this->seedTaller();
@@ -70,14 +71,14 @@ class OperacionDiciembreSeeder extends Seeder
         $this->seedViajeAtascado();
     }
 
-    private function seedRoles(): void
+    protected function seedRoles(): void
     {
         foreach (['administrador', 'secretaria', 'conductor', 'mecanico', 'electricista', 'docente', 'gerencia_administrativa', 'estudiante'] as $name) {
             Role::firstOrCreate(['name' => $name], ['description' => $name]);
         }
     }
 
-    private function seedUsers(): void
+    protected function seedUsers(): void
     {
         $password = Hash::make('password');
         $people = [
@@ -125,7 +126,7 @@ class OperacionDiciembreSeeder extends Seeder
         }
     }
 
-    private function seedConductor(User $user, bool $licenciaCaducada): void
+    protected function seedConductor(User $user, bool $licenciaCaducada): void
     {
         $driver = Driver::firstOrCreate(
             ['user_id' => $user->id],
@@ -141,7 +142,7 @@ class OperacionDiciembreSeeder extends Seeder
         );
     }
 
-    private function seedCatalogos(): void
+    protected function seedCatalogos(): void
     {
         $tarifas = [
             'viatico_diario' => 80.00,
@@ -171,7 +172,7 @@ class OperacionDiciembreSeeder extends Seeder
         );
     }
 
-    private function seedVehiculos(): void
+    protected function seedVehiculos(): void
     {
         $flota = [
             'MBA-1234' => ['Toyota', 'Hilux', 2022, 'Plateado', 5, 44000, 50000, 'MT-2026-001'],
@@ -204,7 +205,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Los tres documentos legales vigentes hasta 30/06/2027: ninguna unidad queda bloqueada por documentos. */
-    private function seedDocumentosVigentes(Vehicle $vehicle): void
+    protected function seedDocumentosVigentes(Vehicle $vehicle): void
     {
         foreach (['permiso_circulacion', 'revision_tecnica', 'matricula'] as $tipo) {
             VehicleLegalDocument::firstOrCreate(
@@ -217,7 +218,7 @@ class OperacionDiciembreSeeder extends Seeder
     /**
      * Taller: un cambio de aceite cerrado (MBA-2468), un correctivo abierto (MBA-9012) y un cambio vencido abierto (MBA-5678).
      */
-    private function seedTaller(): void
+    protected function seedTaller(): void
     {
         $crear = app(CreateWorkOrderAction::class);
         $cerrar = app(CloseWorkOrderAction::class);
@@ -256,7 +257,7 @@ class OperacionDiciembreSeeder extends Seeder
     /**
      * Solicitudes en estados de Secretaría y Gerencia, sin hoja de ruta.
      */
-    private function seedSolicitudes(): void
+    protected function seedSolicitudes(): void
     {
         $crear = app(CreateMobilizationRequestAction::class);
         $docente = $this->users['docente'];
@@ -277,7 +278,7 @@ class OperacionDiciembreSeeder extends Seeder
     /**
      * Viaje completo: asignado, aceptado, salida, llegada, pasajera evaluada, liquidación verificada y hoja finalizada.
      */
-    private function seedViajeFinalizado(): void
+    protected function seedViajeFinalizado(): void
     {
         $solicitud = $this->solicitudAsignable(
             'interna', 'PORTOVIEJO', 'Taller de vinculación con la comunidad', '2026-12-21', '07:00', '2026-12-23', '17:00', 3,
@@ -303,7 +304,7 @@ class OperacionDiciembreSeeder extends Seeder
     /**
      * Viaje en curso hoy: salida registrada, combustible emitido y pasajera aceptada.
      */
-    private function seedViajeEnRuta(): void
+    protected function seedViajeEnRuta(): void
     {
         $solicitud = $this->solicitudAsignable(
             'interna', 'JIPIJAPA', 'Visita de seguimiento a prácticas pre-profesionales en curso', '2026-12-25', '07:00', '2026-12-25', '15:00', 1,
@@ -325,7 +326,7 @@ class OperacionDiciembreSeeder extends Seeder
     /**
      * Llegada registrada sin evaluación: queda atascada en pendiente_feedback para probar el cierre administrativo.
      */
-    private function seedViajeAtascado(): void
+    protected function seedViajeAtascado(): void
     {
         $solicitud = $this->solicitudAsignable(
             'interna', 'PORTOVIEJO', 'Reunión de evaluación de convenio', '2026-12-24', '08:00', '2026-12-24', '13:00', 1,
@@ -340,7 +341,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Crea una solicitud (mismo cálculo de costo que SolicitudStoreController) en pendiente_secretaria. */
-    private function solicitud(
+    protected function solicitud(
         CreateMobilizationRequestAction $crear,
         User $solicitante,
         string $tipo,
@@ -381,7 +382,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Solicitud interna ya autorizada por Secretaría, lista para asignar. */
-    private function solicitudAsignable(
+    protected function solicitudAsignable(
         string $tipo,
         string $destino,
         string $motivo,
@@ -400,7 +401,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Misma fórmula que SolicitudStoreController: viáticos por día + 4 h extra al 50 %. */
-    private function costoProyectado(int $dias): float
+    protected function costoProyectado(int $dias): float
     {
         $diaria = (float) RateConfiguration::amount('alojamiento_diario') + (float) RateConfiguration::amount('alimentacion_diaria');
 
@@ -408,7 +409,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Transición igual a AutorizarSecretariaController (approve). */
-    private function autorizarSecretaria(MobilizationRequest $solicitud, User $secretaria, string $observacion): void
+    protected function autorizarSecretaria(MobilizationRequest $solicitud, User $secretaria, string $observacion): void
     {
         $desde = $solicitud->status;
         $siguiente = $solicitud->mobilization_type === 'externa' ? 'pendiente_gerencia' : 'autorizada_secretaria';
@@ -423,7 +424,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Asigna la unidad y el conductor con la acción real y acepta el viaje como lo haría el conductor. */
-    private function emitirYAceptar(MobilizationRequest $solicitud, string $placa, string $conductorKey): RouteSheet
+    protected function emitirYAceptar(MobilizationRequest $solicitud, string $placa, string $conductorKey): RouteSheet
     {
         $conductor = $this->users[$conductorKey];
         $driver = Driver::where('user_id', $conductor->id)->firstOrFail();
@@ -444,7 +445,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Pasajera invitada por el docente y aceptada por ella. */
-    private function invitarYAceptar(MobilizationRequest $solicitud, string $pasajeroKey): void
+    protected function invitarYAceptar(MobilizationRequest $solicitud, string $pasajeroKey): void
     {
         PassengerManifest::create([
             'request_id' => $solicitud->id,
@@ -457,7 +458,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Salida real: acta de salida con la lista de verificación completa en BUENO. */
-    private function salida(RouteSheet $sheet, int $kilometraje, string $combustible): void
+    protected function salida(RouteSheet $sheet, int $kilometraje, string $combustible): void
     {
         $componentes = ChecklistInventoryComponent::all()->map(fn ($c) => [
             'id' => $c->id,
@@ -478,7 +479,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Llegada real con el kilometraje de garita. */
-    private function llegada(RouteSheet $sheet, int $kilometraje, string $combustible): void
+    protected function llegada(RouteSheet $sheet, int $kilometraje, string $combustible): void
     {
         app(RegisterDeliveryArrivalAction::class)->execute(
             routeSheetId: $sheet->id,
@@ -489,7 +490,7 @@ class OperacionDiciembreSeeder extends Seeder
     }
 
     /** Liquidación con los haberes calculados por el mismo cálculo de la app, y pago verificado por Movilidad. */
-    private function liquidarYVerificar(RouteSheet $sheet, string $referencia): void
+    protected function liquidarYVerificar(RouteSheet $sheet, string $referencia): void
     {
         $calc = app(CalculateDriverCompensationAction::class)->execute($sheet->id);
 
