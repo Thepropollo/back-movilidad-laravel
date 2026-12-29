@@ -148,6 +148,39 @@ class InstitutionalDocumentController extends Controller
         return response()->json(['can_generate' => $missing === [], 'missing' => $missing]);
     }
 
+    /**
+     * Ids con los que el formato se puede emitir: la interfaz solo ofrece esos.
+     * shortcut: revisa registro por registro; si son miles, filtrar en SQL.
+     */
+    public function disponibles(Request $request)
+    {
+        $type = $request->validate([
+            'type' => 'required|string|in:orden_movilizacion,hoja_ruta,acta_entrega,orden_taller,provision_lubricantes,libro_novedades',
+        ])['type'];
+        $user = $request->user();
+        $this->assertCanGenerate($user, $type, null, null, null);
+
+        [$model, $slot] = match ($type) {
+            'orden_taller', 'provision_lubricantes' => [WorkshopWorkOrder::class, 1],
+            'libro_novedades' => [IssueLog::class, 2],
+            default => [MobilizationRequest::class, 0],
+        };
+
+        $ids = $model::query()->orderByDesc('id')->pluck('id')->filter(function (int $id) use ($user, $type, $slot) {
+            $link = [null, null, null];
+            $link[$slot] = $id;
+            try {
+                $this->assertCanGenerate($user, $type, ...$link);
+            } catch (ValidationException) {
+                return false;
+            }
+
+            return $this->generateAction->missingRequirements($type, ...$link) === [];
+        })->values();
+
+        return response()->json(['ids' => $ids]);
+    }
+
     /** Sirve el archivo guardado al generarse: no lo regenera, así el hash no cambia entre descargas. */
     public function download(Request $request, int $id): Response
     {
