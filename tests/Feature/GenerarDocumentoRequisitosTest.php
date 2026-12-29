@@ -242,9 +242,11 @@ class GenerarDocumentoRequisitosTest extends TestCase
     /** @return array{from: string, to: string} */
     private function periodoActual(): array
     {
+        $ref = now()->addDays(3);
+
         return [
-            'from' => now()->startOfMonth()->toDateString(),
-            'to' => now()->endOfMonth()->toDateString(),
+            'from' => $ref->copy()->startOfMonth()->toDateString(),
+            'to' => $ref->copy()->endOfMonth()->toDateString(),
         ];
     }
 

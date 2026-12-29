@@ -24,13 +24,15 @@ class CalculateDriverCompensationAction
         $routeSheet = RouteSheet::with(['vehicle', 'driver'])->findOrFail($routeSheetId);
         $driver = $routeSheet->driver;
 
-        // 1. Obtener marcas de tiempo de salida y llegada real desde las actas
+        // 1. Obtener marcas de tiempo de salida y llegada real desde las actas (última salida aprobada)
         $salidaAct = DeliveryReceptionAct::where('route_sheet_id', $routeSheetId)
             ->where('registration_type', 'salida')
+            ->orderByDesc('id')
             ->first();
 
         $llegadaAct = DeliveryReceptionAct::where('route_sheet_id', $routeSheetId)
             ->where('registration_type', 'llegada')
+            ->orderByDesc('id')
             ->first();
 
         // created_at de las actas es el momento del registro, no del viaje: la hora real sale de la solicitud.

@@ -13,7 +13,7 @@ use Throwable;
 
 class AuditMutations
 {
-    private const SENSITIVE = ['password', 'password_confirmation', 'token', 'access_token', 'secret', 'declaration'];
+    private const SENSITIVE = ['password', 'token', 'secret', 'declaration', 'authorization', 'cookie', 'api_key', 'national_id'];
 
     private const MAX_PAYLOAD_BYTES = 10240;
 
@@ -66,7 +66,12 @@ class AuditMutations
     {
         $clean = [];
         foreach ($data as $key => $value) {
-            if (in_array(strtolower((string) $key), self::SENSITIVE, true)) {
+            $lowerKey = strtolower((string) $key);
+            $isSensitive = in_array($lowerKey, self::SENSITIVE, true)
+                || str_contains($lowerKey, 'password')
+                || str_contains($lowerKey, 'token')
+                || str_contains($lowerKey, 'secret');
+            if ($isSensitive) {
                 $clean[$key] = '[REDACTED]';
             } elseif ($value instanceof UploadedFile) {
                 $clean[$key] = ['name' => $value->getClientOriginalName(), 'size' => $value->getSize()];

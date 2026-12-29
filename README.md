@@ -6,7 +6,7 @@ API Laravel para solicitudes de transporte, aprobaciones, asignaciones, viajes, 
 
 - PHP 8.3 o posterior, Composer 2 y extensiones `pdo_pgsql`, `mbstring`, `openssl`, `fileinfo`, `intl`, `zip`, `gd` y `bcmath`. Habilita `sodium` para firmas Ed25519; sin ella el código recurre a HMAC con `APP_KEY`, que no es una firma asimétrica ni ofrece no repudio.
 - Node.js 22 o posterior y npm para compilar los recursos web.
-- PostgreSQL para una instalación persistente. Las pruebas PHPUnit usan SQLite en memoria y requieren `pdo_sqlite`.
+- PostgreSQL para una instalación persistente. La configuración actual de PHPUnit usa PostgreSQL; requiere una base desechable distinta de la aplicación.
 
 ## Instalación local
 
@@ -37,7 +37,9 @@ npm audit
 npm run build
 ```
 
-Revisa la conexión definida en `phpunit.xml` antes de lanzar tests: debe apuntar a SQLite en memoria o PostgreSQL local desechable, nunca a producción. La suite necesita `pdo_sqlite` si usa SQLite. Los tests que ejercitan concurrencia y locking deben ejecutarse también contra una base PostgreSQL desechable antes de la puesta en marcha.
+Revisa la conexión definida en `phpunit.xml` antes de lanzar tests y configura una base PostgreSQL desechable, nunca la base habitual ni producción. Los tests con `RefreshDatabase` reconstruyen sus tablas. Las pruebas de documentos necesitan LibreOffice instalado y `LIBREOFFICE_BIN` configurado para ese equipo.
+
+Los cambios y la migración de esta entrega están en [VERSION_AMIGABLE.md](VERSION_AMIGABLE.md). Para desarrollo local puede usarse `php tools/serve-local.php [puerto]`; escucha únicamente en 127.0.0.1 y conserva la detección de cambios del código.
 
 ## Documentación de API
 

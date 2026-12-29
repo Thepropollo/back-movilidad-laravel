@@ -11,9 +11,9 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -25,6 +25,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // API guests must receive JSON, even when the client requests HTML.
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*') ? null : url('/'),
+        );
         $middleware->append(SecurityHeaders::class);
         // Behind the host's proxy (Render) trust it for the visitor's IP (login throttling) and
         // https. Unset locally, so a client can't fake its IP there.

@@ -27,10 +27,10 @@ class CreateFuelOrderAction
             $station = ServiceStation::query()->lockForUpdate()->findOrFail($stationId);
 
             if (! in_array($routeSheet->trip_status, ['programado', 'en_ruta'], true)
-                || $routeSheet->driver_response === 'rechazado'
+                || $routeSheet->driver_response !== 'aceptado'
                 || ! $routeSheet->request) {
                 throw ValidationException::withMessages([
-                    'route_sheet_id' => ['El vale requiere una hoja de ruta vigente y vinculada a una solicitud.'],
+                    'route_sheet_id' => ['El vale requiere una hoja de ruta vigente y aceptada por el conductor.'],
                 ]);
             }
 

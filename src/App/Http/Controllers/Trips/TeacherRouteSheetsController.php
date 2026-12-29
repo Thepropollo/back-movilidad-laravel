@@ -18,7 +18,7 @@ class TeacherRouteSheetsController extends Controller
 
         // Hojas pendientes de liquidar: 'pendiente_feedback' con pago sin comprobar o en disputa, o
         // 'finalizado' sin compensación (cierre administrativo sin evaluación, aún sin haberes).
-        $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request', 'compensation'])
+        $sheets = RouteSheet::with(['vehicle', 'driver.user', 'request.requester:id,first_name,last_name', 'compensation'])
             ->when(! $user->hasRole('secretaria'), fn ($q) => $q->whereHas('request', function ($query) use ($user) {
                 $query->where('requester_id', $user->id);
             }))
@@ -30,6 +30,7 @@ class TeacherRouteSheetsController extends Controller
                                 ->orWhereHas('compensation', fn ($q) => $q->whereIn('payment_status', [
                                     PaymentStatus::PENDIENTE_COMPROBANTE,
                                     PaymentStatus::EN_DISPUTA,
+                                    PaymentStatus::CONFIRMADO_CONDUCTOR,
                                 ]));
                         });
                 })->orWhere(function ($q) {

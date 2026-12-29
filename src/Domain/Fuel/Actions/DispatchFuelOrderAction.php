@@ -5,6 +5,7 @@ namespace Domain\Fuel\Actions;
 use Carbon\Carbon;
 use Domain\Fuel\Enums\FuelType;
 use Domain\Fuel\Models\FuelOrder;
+use Domain\Fuel\Models\ServiceStation;
 use Domain\Compensations\Models\RateConfiguration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -60,13 +61,21 @@ class DispatchFuelOrderAction
                 ]);
             }
 
-            // 4. Registrar despacho
+            // 4. Registrar despacho e incrementar consumo mensual de la estación (gal → litros)
             $fuelOrder->update([
                 'actual_dispatched_gallons' => $actualDispatchedGallons,
                 'total_amount_paid' => $totalAmountPaid,
                 'dispatch_date' => Carbon::now(),
                 'order_status' => 'despachada',
             ]);
+
+            if ($fuelOrder->station_id) {
+                $station = ServiceStation::query()->lockForUpdate()->find($fuelOrder->station_id);
+                if ($station) {
+                    $liters = round($actualDispatchedGallons * 3.78541, 2);
+                    $station->increment('consumed_liters', $liters);
+                }
+            }
 
             return $fuelOrder;
         });
