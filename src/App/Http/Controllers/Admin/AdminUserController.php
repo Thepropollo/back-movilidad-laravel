@@ -233,9 +233,10 @@ class AdminUserController extends Controller
             return response()->json(['message' => 'No puede eliminar ni desactivar su propia cuenta.'], 422);
         }
 
-        // Check if user has associated records (solicitudes, hojas de ruta, actas, etc.)
+        // Check if user has associated records (solicitudes, hojas de ruta, actas, combustible, taller)
         $hasRequests = MobilizationRequest::where('requester_id', $user->id)
             ->orWhere('management_approver_id', $user->id)
+            ->orWhere('secretaria_approver_id', $user->id)
             ->exists();
 
         $driverId = Driver::where('user_id', $user->id)->value('id');
@@ -244,8 +245,12 @@ class AdminUserController extends Controller
             ->exists();
 
         $hasActs = DeliveryReceptionAct::where('mechanic_or_guard_id', $user->id)->exists();
+        $hasFuelOrders = \Domain\Fuel\Models\FuelOrder::where('transport_chief_id', $user->id)->exists();
+        $hasWorkOrders = \Domain\Workshop\Models\WorkshopWorkOrder::where('responsible_mechanic_id', $user->id)
+            ->orWhere('supervisor_id', $user->id)
+            ->exists();
 
-        if ($hasRequests || $hasRouteSheets || $hasActs) {
+        if ($hasRequests || $hasRouteSheets || $hasActs || $hasFuelOrders || $hasWorkOrders) {
             // Soft deactivation (is_active = false)
             $user->update(['is_active' => false]);
 

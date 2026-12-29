@@ -114,7 +114,9 @@ class ReportsController extends Controller
                 'paradas' => $s->stops->count(),
                 'km_inicial' => $s->initial_mileage,
                 'km_final' => $s->final_mileage,
-                'combustible' => $s->fuelOrders->sum(fn ($o) => $o->actual_dispatched_gallons ?? $o->authorized_gallons ?? 0),
+                'combustible' => round((float) $s->fuelOrders
+                    ->where('order_status', 'despachada')
+                    ->sum(fn ($o) => (float) ($o->actual_dispatched_gallons ?? 0)), 2),
             ];
         });
 
@@ -134,7 +136,7 @@ class ReportsController extends Controller
                 'paradas' => 'Paradas',
                 'km_inicial' => 'Km ini',
                 'km_final' => 'Km fin',
-                'combustible' => 'Comb.',
+                'combustible' => 'Comb. (gal)',
             ],
             $rows->all(),
             [],
@@ -213,7 +215,9 @@ class ReportsController extends Controller
                 'detalle' => $s->request?->destination,
                 'autorizado_por' => trim(($s->request?->secretariaApprover?->first_name.' '.$s->request?->secretariaApprover?->last_name) ?: ''),
                 'conductor' => trim(($s->driver?->user?->first_name.' '.$s->driver?->user?->last_name) ?: ''),
-                'combustible' => $s->fuelOrders->sum(fn ($o) => $o->actual_dispatched_gallons ?? $o->authorized_gallons ?? 0),
+                'combustible' => round((float) $s->fuelOrders
+                    ->where('order_status', 'despachada')
+                    ->sum(fn ($o) => (float) ($o->actual_dispatched_gallons ?? 0)), 2),
             ];
         });
 
@@ -224,7 +228,7 @@ class ReportsController extends Controller
             'PAM-04-F-007',
             [
                 'placa' => 'Placa',
-                'salvo_conducto' => 'Salvo conducto',
+                'salvo_conducto' => 'Salvoconducto',
                 'fecha' => 'Fecha',
                 'hora' => 'Hora',
                 'km_inicio' => 'Km inicio',
@@ -233,7 +237,7 @@ class ReportsController extends Controller
                 'detalle' => 'Detalle',
                 'autorizado_por' => 'Autorizado por',
                 'conductor' => 'Conductor',
-                'combustible' => 'Combustible',
+                'combustible' => 'Combustible (gal)',
             ],
             $rows->all(),
             ['km_total' => $rows->sum('km_recorrido'), 'combustible_total' => $rows->sum('combustible')],

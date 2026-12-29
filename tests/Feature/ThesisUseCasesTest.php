@@ -139,6 +139,8 @@ class ThesisUseCasesTest extends TestCase
     public function test_cu09_emitir_despachar_y_evitar_doble_despacho(): void
     {
         $sheet = $this->assigned();
+        $this->as('conductor1@uleam.edu.ec');
+        $this->patchJson("/api/hojas-ruta/{$sheet}/responder", ['action' => 'accept'])->assertOk();
         $this->as('secretaria@uleam.edu.ec');
         $order = $this->postJson('/api/ordenes-combustible', ['route_sheet_id' => $sheet, 'station_id' => ServiceStation::where('active_agreement', true)->value('id')])
             ->assertCreated()->json('fuel_order');
@@ -154,7 +156,9 @@ class ThesisUseCasesTest extends TestCase
         $supply = SupplyInventory::firstOrFail();
         $stock = $supply->current_stock;
         $this->postJson('/api/insumos/ingresos', ['reference' => 'CU10-PRUEBA', 'items' => [['supply_id' => $supply->id, 'quantity' => 3]]])->assertCreated();
-        $vehicle = Vehicle::where('plate', 'MBA-2468')->firstOrFail();
+        $vehicle = Vehicle::where('operational_status', 'disponible')
+            ->whereColumn('current_mileage', '<', 'next_oil_change_mileage')
+            ->firstOrFail();
         $order = $this->postJson('/api/ordenes-taller', [
             'vehicle_id' => $vehicle->id, 'responsible_mechanic_id' => $mechanic->id,
             'maintenance_type' => 'correctivo', 'work_details' => 'Revisión de frenos para escenario CU10.',
@@ -191,7 +195,7 @@ class ThesisUseCasesTest extends TestCase
         $this->assertSame('finalizada', $route->request->status);
         $this->assertTrue((bool) $route->driver->is_available);
         $this->assertSame('disponible', $route->vehicle->operational_status);
-        $this->postJson("/api/compensaciones/{$sheet}/aprobar")->assertUnprocessable();
+        $this->postJson("/api/compensaciones/{$sheet}/aprobar")->assertStatus(409);
     }
 
     public function test_cu12_generar_descargar_ver_pdf_y_exportar_reporte(): void
@@ -252,6 +256,7 @@ class ThesisUseCasesTest extends TestCase
             'departure_date' => now()->addDays(10)->toDateString(), 'departure_time' => '08:00',
             'return_date' => now()->addDays(11)->toDateString(), 'return_time' => '18:00',
             'declaracion_fondos_aceptada' => true, 'occupant_count' => 2,
+            'academic_program' => 'Sistemas',
         ])->assertCreated()->json('request.id');
     }
 
@@ -261,8 +266,12 @@ class ThesisUseCasesTest extends TestCase
         $this->as('secretaria@uleam.edu.ec');
         $this->patchJson("/api/solicitudes/{$request}/autorizar-secretaria", ['action' => 'approve'])->assertOk();
 
+        $vehicleId = Vehicle::where('operational_status', 'disponible')
+            ->whereColumn('current_mileage', '<', 'next_oil_change_mileage')
+            ->value('id');
+
         return $this->postJson('/api/hojas-ruta', [
-            'request_id' => $request, 'vehicle_id' => Vehicle::where('plate', 'MBA-2468')->value('id'),
+            'request_id' => $request, 'vehicle_id' => $vehicleId,
             'driver_id' => $this->driver('conductor1@uleam.edu.ec'),
         ])->assertCreated()->json('route_sheet.id');
     }

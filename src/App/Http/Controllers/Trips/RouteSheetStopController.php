@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Trips;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use Domain\Auth\Models\Driver;
 use Domain\Trips\Actions\CreateRouteSheetStopAction;
 use Domain\Trips\Models\RouteSheet;
@@ -32,6 +33,13 @@ class RouteSheetStopController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        if (! empty($data['arrival_time'])) {
+            $data['arrival_time'] = Carbon::parse($data['arrival_time'])->setTimezone(config('app.timezone'))->toDateTimeString();
+        }
+        if (! empty($data['departure_at'])) {
+            $data['departure_at'] = Carbon::parse($data['departure_at'])->setTimezone(config('app.timezone'))->toDateTimeString();
+        }
 
         $stop = $action->execute((int) $sheet->id, (int) $request->user()->id, $data);
 

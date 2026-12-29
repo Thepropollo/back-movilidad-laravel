@@ -19,7 +19,7 @@ Route::middleware('permission:informes.ver')->group(function () {
 });
 
 Route::middleware('permission:informes.mensual')->group(function () {
-    Route::get('/reportes/mensual', [ReportsController::class, 'mensual']);
+    Route::get('/reportes/mensual', [ReportsController::class, 'mensual'])->middleware('throttle:20,1');
 });
 
 Route::middleware('permission:informes.flota')->group(function () {

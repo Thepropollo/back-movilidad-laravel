@@ -34,14 +34,20 @@ class SolicitudListController extends Controller
         if ($user->hasPermission('hojas_ruta.gestionar')) {
             // Ve todo el flujo operativo, incluso si también tiene rol de gerencia.
         } elseif ($user->hasPermission('viajes.aprobar')) {
-            $query->where(fn ($q) => $q->whereIn('status', ['pendiente_gerencia', 'aprobado_gerencia', 'rechazada', 'aprobada'])
+            $query->where(fn ($q) => $q->where(fn ($ext) => $ext
+                ->where('mobilization_type', 'externa')
+                ->whereIn('status', ['pendiente_gerencia', 'aprobado_gerencia', 'rechazada', 'aprobada']))
                 ->orWhereNotNull('management_approver_id'));
         } elseif ($user->hasPermission('solicitudes.ver_facultad') && trim((string) $user->faculty_institution) !== '') {
             $query->whereHas('requester', function ($q) use ($user) {
                 $q->where('faculty_institution', $user->faculty_institution);
             });
         } else {
-            $query->where('requester_id', $user->id);
+            $query->where(fn ($q) => $q
+                ->where('requester_id', $user->id)
+                ->orWhereHas('passengers', fn ($p) => $p
+                    ->where('user_id', $user->id)
+                    ->where('invitation_status', 'aceptado')));
         }
 
         if ($request->filled('status')) {

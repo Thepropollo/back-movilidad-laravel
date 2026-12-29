@@ -52,7 +52,7 @@ final class OfficeConverter
             ]);
             // La conversión sin interfaz no necesita inicializar OpenCL/GPU.
             $process->setWorkingDirectory($work);
-            $process->setEnv(['SAL_DISABLE_OPENCL' => '1', 'TMP' => $work, 'TEMP' => $work]);
+            $process->setEnv(['SAL_DISABLE_OPENCL' => '1', 'TMP' => $work, 'TEMP' => $work, 'TMPDIR' => $work]);
             $process->setTimeout($timeout);
             $process->run();
 

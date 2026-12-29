@@ -45,6 +45,9 @@ class AlertsController extends Controller
 
         $readSet = array_flip(array_map('intval', $readIds));
 
+        $canManageWorkshop = $user->hasPermission('talleres.gestionar');
+        $canManageRoutes = $user->hasPermission('hojas_ruta.gestionar');
+
         $payload = $alerts->map(fn (Alert $alert) => [
             'id' => $alert->id,
             'type' => $alert->type,
@@ -52,7 +55,9 @@ class AlertsController extends Controller
             'title' => $alert->title,
             'message' => $alert->message,
             'detail' => $alert->detail ?: [],
-            'route' => $alert->route,
+            'route' => ($alert->route === '/app/secretaria/taller' && $canManageWorkshop && ! $canManageRoutes)
+                ? '/app/mecanico/ordenes'
+                : $alert->route,
             'created_at' => $alert->created_at?->toIso8601String(),
             'read' => isset($readSet[$alert->id]),
         ])->values();

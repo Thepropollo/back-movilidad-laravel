@@ -38,6 +38,16 @@ services:
         value: "false"
       - key: APP_TIMEZONE
         value: America/Guayaquil
+      - key: APP_URL
+        value: https://movilidaduleam-api.onrender.com
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: SESSION_ENCRYPT
+        value: "true"
+      - key: SANCTUM_TOKEN_EXPIRATION
+        value: "480"
+      - key: LIBREOFFICE_BIN
+        value: soffice
       - key: ALLOW_PUBLIC_REGISTER
         value: "false"
       # Render's proxy is the only client; trusting it gives Laravel the visitor's IP (login throttling).

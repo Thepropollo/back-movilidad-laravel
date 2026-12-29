@@ -239,8 +239,9 @@ class ParticipantController extends Controller
                     ->orWhereHas('roles', fn (Builder $roleQuery) => $roleQuery->whereIn('roles.id', $studentRoleIds));
             })
             ->where(function (Builder $query) use ($q) {
-                $query->whereLike('first_name', "{$q}%", caseSensitive: false)
-                    ->orWhereLike('last_name', "{$q}%", caseSensitive: false);
+                $query->whereLike('first_name', "%{$q}%", caseSensitive: false)
+                    ->orWhereLike('last_name', "%{$q}%", caseSensitive: false)
+                    ->orWhereLike('email', "%{$q}%", caseSensitive: false);
             })
             ->orderBy('first_name')
             ->orderBy('last_name')

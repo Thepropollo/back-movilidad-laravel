@@ -204,17 +204,22 @@ class GenerateAlertsAction
         }
 
         foreach (
-            MobilizationRequest::with(['requester.roles', 'requester.role'])
+            MobilizationRequest::with(['requester.roles', 'requester.role', 'statusHistories' => fn ($q) => $q
+                ->whereIn('action', ['GERENCIA_RECHAZA', 'SECRETARIA_RECHAZA'])
+                ->orderByDesc('id')])
                 ->where('status', 'rechazada')
                 ->get() as $request
         ) {
+            $reason = $request->statusHistories->first()?->observation
+                ?: $request->secretaria_observation
+                ?: 'Revise la observación en el flujo del trámite.';
             $this->notifyRequester(
                 $request,
                 'req-rech:'.$request->id,
                 'solicitud_rechazada',
                 'alta',
                 'Solicitud rechazada',
-                $request->secretaria_observation ?: 'Revise la observación en el flujo del trámite.',
+                $reason,
                 'Ver motivo y fases'
             );
         }

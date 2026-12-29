@@ -44,7 +44,7 @@ class CompensationRecoveryTest extends TestCase
         $this->patchJson("/api/compensaciones/{$comp}/confirmar", ['action' => 'confirm'])->assertOk();
         $this->as('secretaria@uleam.edu.ec');
         $this->getJson('/api/mis-comisiones-pendientes-liquidar')->assertOk()->assertJsonFragment(['id' => $sheet]);
-        $this->postJson("/api/compensaciones/{$sheet}/liquidar", ['comprobante_pago_url' => 'NO-DEBE-SOBRESCRIBIR'])->assertUnprocessable();
+        $this->postJson("/api/compensaciones/{$sheet}/liquidar", ['comprobante_pago_url' => 'NO-DEBE-SOBRESCRIBIR'])->assertStatus(409);
         $this->postJson("/api/compensaciones/{$sheet}/aprobar")->assertOk()->assertJsonPath('route_sheet.trip_status', 'finalizado');
         $this->getJson('/api/mis-comisiones-pendientes-liquidar')->assertOk()->assertJsonMissing(['id' => $sheet]);
         $this->assertDatabaseHas('driver_compensations', ['id' => $comp, 'payment_receipt_url' => 'RECIBO-CORREGIDO-PRUEBA']);
@@ -55,11 +55,23 @@ class CompensationRecoveryTest extends TestCase
         $sheet = $this->departed();
         $this->arrive($sheet);
         $cases = [
+            // 06:00-19:00 martes: 06-08 (2h 50%) + 17-19 (2h 50%) = 4.0h 50%, 0.0h 100%
             ['2026-12-22 06:00:00', '2026-12-22 19:00:00', 0, 4.0, 0.0],
+            // 09:00-14:00 sábado: 5.0h 100%
             ['2026-12-26 09:00:00', '2026-12-26 14:00:00', 0, 0.0, 5.0],
-            ['2026-12-22 22:00:00', '2026-12-23 06:00:00', 1, 8.0, 0.0],
+            // 22:00 martes - 06:00 miércoles: 22-24 (2h 50%) + 00-06 madrugada (6h 100%, Art. 55)
+            ['2026-12-22 22:00:00', '2026-12-23 06:00:00', 1, 2.0, 6.0],
         ];
+        $routeSheet = \Domain\Trips\Models\RouteSheet::findOrFail($sheet);
         foreach ($cases as [$departure, $arrival, $nights, $hours50, $hours100]) {
+            $dep = \Carbon\Carbon::parse($departure);
+            $arr = \Carbon\Carbon::parse($arrival);
+            $routeSheet->request->update([
+                'departure_date' => $dep->toDateString(),
+                'departure_time' => $dep->format('H:i:s'),
+                'return_date' => $arr->toDateString(),
+                'return_time' => $arr->format('H:i:s'),
+            ]);
             DeliveryReceptionAct::where('route_sheet_id', $sheet)
                 ->where('registration_type', 'salida')->update(['created_at' => $departure]);
             DeliveryReceptionAct::where('route_sheet_id', $sheet)
@@ -105,8 +117,12 @@ class CompensationRecoveryTest extends TestCase
         $this->as('secretaria@uleam.edu.ec');
         $this->patchJson("/api/solicitudes/{$request}/autorizar-secretaria", ['action' => 'approve'])->assertOk();
 
+        $vehicleId = Vehicle::where('operational_status', 'disponible')
+            ->whereColumn('current_mileage', '<', 'next_oil_change_mileage')
+            ->value('id');
+
         return $this->postJson('/api/hojas-ruta', [
-            'request_id' => $request, 'vehicle_id' => Vehicle::where('plate', 'MBA-2468')->value('id'),
+            'request_id' => $request, 'vehicle_id' => $vehicleId,
             'driver_id' => $this->driver('conductor1@uleam.edu.ec'),
         ])->assertCreated()->json('route_sheet.id');
     }

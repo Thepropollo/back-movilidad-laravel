@@ -148,7 +148,7 @@ return [
         'layout' => 'modern',
 
         /** URL to a request proxy for the API client */
-        'proxyUrl' => 'https://proxy.scalar.com',
+        'proxyUrl' => null,
 
         /** Whether to show the sidebar */
         'showSidebar' => true,
@@ -288,7 +288,7 @@ return [
         'persistAuth' => false,
 
         /** Whether to send anonymous telemetry (only when the analytics plugin is loaded) */
-        'telemetry' => true,
+        'telemetry' => false,
 
         /** When to show the developer tools: 'always', 'localhost', 'never' */
         'showDeveloperTools' => 'localhost',

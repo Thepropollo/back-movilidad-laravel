@@ -20,8 +20,8 @@ class DriverCompensationReceiptUploadController extends Controller
             'comprobante.max' => 'El comprobante no puede superar 5 MB.',
         ]);
 
-        // Disco privado: el archivo solo se entrega por el endpoint autenticado de descarga.
-        $path = $request->file('comprobante')->store(rtrim(self::PREFIX, '/'), 'local');
+        // Disco por defecto: 'local' en dev/test, 's3' (Backblaze B2) en producción.
+        $path = $request->file('comprobante')->store(rtrim(self::PREFIX, '/'));
 
         return response()->json(['path' => $path], 201);
     }

@@ -114,7 +114,7 @@ class FuelOrderLifecycleTest extends TestCase
             'driver_id' => $driver->id,
             'transport_chief_id' => $secretariat->id,
             'trip_status' => 'programado',
-            'driver_response' => 'pendiente',
+            'driver_response' => 'aceptado',
         ]);
     }
 }
