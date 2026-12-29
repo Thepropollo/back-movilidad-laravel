@@ -357,4 +357,14 @@ class GenerarDocumentoRequisitosTest extends TestCase
         $this->como('secretaria@uleam.edu.ec');
         $this->assertCount(8, $this->getJson('/api/documentos/catalogo')->assertOk()->json());
     }
+
+    public function test_disponibles_devuelve_los_datos_para_llenar_el_selector_del_conductor(): void
+    {
+        $id = $this->solicitud(true, 'PORTOVIEJO SELECTOR');
+        $this->como('conductor1@uleam.edu.ec');
+
+        $items = $this->getJson('/api/documentos/disponibles?type=hoja_ruta')->assertOk()->json('items');
+
+        $this->assertSame('PORTOVIEJO SELECTOR', collect($items)->firstWhere('id', $id)['destination'] ?? null);
+    }
 }
