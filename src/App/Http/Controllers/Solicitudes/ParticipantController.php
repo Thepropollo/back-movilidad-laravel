@@ -30,6 +30,7 @@ class ParticipantController extends Controller
             || $mobilization->requester_id === $user->id
             || (
                 $user->hasPermission('solicitudes.ver_facultad')
+                && trim((string) $user->faculty_institution) !== ''
                 && optional($mobilization->requester)->faculty_institution === $user->faculty_institution
             );
 

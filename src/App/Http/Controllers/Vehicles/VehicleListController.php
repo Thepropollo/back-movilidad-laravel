@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Vehicles;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Domain\Compensations\Models\RateConfiguration;
+use Domain\Trips\Support\ResourceAssignmentSummary;
 use Domain\Vehicles\Models\Vehicle;
 use Domain\Vehicles\Models\VehicleLegalDocument;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class VehicleListController extends Controller
         $prices = collect(['diesel', 'extra', 'super'])
             ->mapWithKeys(fn (string $fuel) => [$fuel => RateConfiguration::amount("precio_{$fuel}") ?: null]);
 
-        $vehicles = Vehicle::with(['legalDocuments', 'consumptionCategory'])->get()->map(function ($vehicle) use ($prices) {
+        $vehicles = Vehicle::with(['legalDocuments', 'consumptionCategory', 'routeSheets' => ResourceAssignmentSummary::relation()])->get()->map(function ($vehicle) use ($prices) {
             $oilChangeRequired = $vehicle->isOilChangeOverdue();
 
             $statusLabel = 'available';
@@ -30,7 +31,8 @@ class VehicleListController extends Controller
 
             if ($vehicle->operational_status === 'en_viaje') {
                 $statusLabel = 'on_trip';
-                $statusDetails = 'En viaje / asignación activa';
+                $statusDetails = $vehicle->routeSheets->contains('trip_status', 'en_ruta')
+                    ? 'En ruta' : 'No disponible para una nueva asignación';
             } elseif ($vehicle->operational_status === 'en_taller') {
                 $statusLabel = 'in_maintenance';
                 $statusDetails = 'En taller / mantenimiento';
@@ -73,8 +75,10 @@ class VehicleListController extends Controller
             $price = $prices->get(strtolower((string) $vehicle->fuel_type));
 
             return [
+                'active_assignments' => $vehicle->routeSheets->map(fn ($sheet) => ResourceAssignmentSummary::present($sheet))->values(),
                 'id' => $vehicle->id,
                 'plate' => $vehicle->plate,
+                'registration_number' => $vehicle->registration_number,
                 'brand' => $vehicle->brand,
                 'model' => $vehicle->model,
                 'year' => $vehicle->year,

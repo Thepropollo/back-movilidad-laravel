@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use ReflectionMethod;
+use Symfony\Component\Process\ExecutableFinder;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -80,7 +81,7 @@ class InstitutionalDocumentResponseTest extends TestCase
     public function test_vista_previa_convierte_docx_y_xlsx_a_pdf(): void
     {
         $soffice = (string) config('services.libreoffice.binary');
-        if (trim((string) shell_exec('command -v '.escapeshellarg($soffice).' 2>/dev/null')) === '') {
+        if (! is_file($soffice) && (new ExecutableFinder)->find($soffice) === null) {
             $this->markTestSkipped('LibreOffice (LIBREOFFICE_BIN) no está disponible en este entorno de pruebas.');
         }
 
@@ -105,7 +106,7 @@ class InstitutionalDocumentResponseTest extends TestCase
 
     private function actingAsEmail(string $email): void
     {
-        Sanctum::actingAs(\Domain\Auth\Models\User::where('email', $email)->firstOrFail());
+        Sanctum::actingAs(User::where('email', $email)->firstOrFail());
     }
 
     private function documentWith(string $path, string $filename, string $mime, string $binary): GeneratedDocument
@@ -117,7 +118,7 @@ class InstitutionalDocumentResponseTest extends TestCase
             'original_filename' => $filename,
             'mime_type' => $mime,
             'file_hash' => hash('sha256', $binary),
-            'generated_by' => \Domain\Auth\Models\User::where('email', 'secretaria@uleam.edu.ec')->value('id'),
+            'generated_by' => User::where('email', 'secretaria@uleam.edu.ec')->value('id'),
         ]);
     }
 

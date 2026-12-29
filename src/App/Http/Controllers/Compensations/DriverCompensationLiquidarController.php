@@ -50,7 +50,7 @@ class DriverCompensationLiquidarController extends Controller
         }
 
         if (str_starts_with($receiptUrl, DriverCompensationReceiptUploadController::PREFIX)
-            && (str_contains($receiptUrl, '..') || ! Storage::disk('local')->exists($receiptUrl))) {
+            && (str_contains($receiptUrl, '..') || ! Storage::disk()->exists($receiptUrl))) {
             return response()->json(['message' => 'El comprobante subido no existe. Vuelva a cargarlo.'], 422);
         }
 
@@ -69,6 +69,7 @@ class DriverCompensationLiquidarController extends Controller
                 'payment_receipt_url' => $receiptUrl,
                 'payment_status' => PaymentStatus::PENDIENTE_COMPROBANTE,
                 'payment_dispute_reason' => null,
+                'dispute_observation' => null,
                 'lodging_rate_applied' => $calc['lodging_rate'],
                 'food_rate_applied' => $calc['food_rate'],
                 'overtime_50_rate_applied' => $calc['overtime_50_rate'],

@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Solicitudes;
 
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
+use Domain\Compensations\Models\RateConfiguration;
 use Domain\Solicitudes\Actions\CreateMobilizationRequestAction;
 use Domain\Solicitudes\DataTransferObjects\MobilizationRequestData;
-use Domain\Compensations\Models\RateConfiguration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -52,6 +52,10 @@ class SolicitudStoreController extends Controller
         ]);
 
         $validator->after(function ($v) use ($request) {
+            if (! $v->errors()->hasAny(['occupant_count', 'public_servants_count'])
+                && (int) $request->input('public_servants_count', 0) > (int) ($request->input('occupant_count') ?? 1)) {
+                $v->errors()->add('public_servants_count', 'Los servidores públicos no pueden superar el total de ocupantes.');
+            }
             if ($v->errors()->hasAny(['departure_date', 'return_date', 'departure_time', 'return_time'])) {
                 return;
             }
