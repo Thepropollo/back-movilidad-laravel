@@ -29,6 +29,7 @@ class DemoRecordsSeederTest extends TestCase
         $documents = app(\Domain\Documents\Actions\GenerateInstitutionalDocumentAction::class);
         foreach (MobilizationRequest::whereHas('routeSheet.vehicle', fn ($q) => $q->where('plate', 'like', 'DMO-%'))->pluck('id') as $id) {
             $this->assertSame([], $documents->missingRequirements('orden_movilizacion', $id, null, null));
+            $this->assertSame([], $documents->missingRequirements('hoja_ruta', $id, null, null));
         }
 
         $seeder->run();
