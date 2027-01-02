@@ -20,7 +20,7 @@ use Throwable;
 
 /**
  * Recent demo records for every flow, added next to whatever is already stored.
- * Runs on deploy (docker/start.sh), only once: the first DMO vehicle marks it as done.
+ * Local and test use only, never on deploy. Runs once: the first DMO vehicle marks it as done.
  * Uses its own vehicles and drivers so it does not collide with existing trips.
  */
 class DemoRecordsSeeder extends OperacionDiciembreSeeder

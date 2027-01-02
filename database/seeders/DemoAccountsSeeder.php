@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Extra demo accounts behind the login page buttons. Password: "password".
- * Runs on every deploy (docker/start.sh), so it only creates what is missing and never edits existing users.
+ * Local and test use only, never on deploy: the password is public. Only creates what is missing and never edits existing users.
  */
 class DemoAccountsSeeder extends Seeder
 {
